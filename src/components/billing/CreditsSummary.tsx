@@ -5,6 +5,7 @@ import { useWallet } from "@/lib/billing/walletStore";
 import { BYTES_PER_CREDIT } from "@/lib/entropy/pricing";
 import Link from "next/link";
 import { MdArrowForward, MdLockOutline } from "react-icons/md";
+import HintIcon from "../ui/HintIcon";
 
 export const PURCHASE_CREDITS_HREF = "/settings/manage-credits/purchase";
 export const CREDIT_HISTORY_HREF = "/settings/payment-and-history";
@@ -15,7 +16,11 @@ export const CREDIT_HISTORY_HREF = "/settings/payment-and-history";
  * unlocked states, a purchase button, and an optional history link. Used on
  * the dashboard and on Manage Credits.
  */
-export default function CreditsSummary({ historyLink = false }: { historyLink?: boolean }) {
+export default function CreditsSummary({
+  historyLink = false,
+}: {
+  historyLink?: boolean;
+}) {
   const wallet = useWallet();
 
   if (wallet.status === "loading") {
@@ -60,7 +65,8 @@ export default function CreditsSummary({ historyLink = false }: { historyLink?: 
           Unlock {balance.toLocaleString()} bonus Light Rider credits
         </p>
         <p className="text-xs text-gray-500">
-          Complete your first purchase to claim your credits and spend them on entropy.
+          Complete your first purchase to claim your credits and spend them on
+          entropy.
         </p>
         <div className="flex mt-6">
           <Link href={PURCHASE_CREDITS_HREF}>
@@ -74,12 +80,15 @@ export default function CreditsSummary({ historyLink = false }: { historyLink?: 
   return (
     <div className="default-radius border border-gray-50 bg-gray-50 p-4">
       <p className="mb-2 flex flex-wrap items-end gap-1.5 text-gray-800">
-        <span className="text-4xl font-medium mr-1">{balance.toLocaleString()}</span>
-        <span className="pb-1">Light Rider credits remaining</span>
-      </p>
-      <p className="text-xs text-gray-500">
-        1 credit buys {BYTES_PER_CREDIT} bytes of entropy. Your balance is shared with the Light Rider
-        Cloud platform.
+        <span className="text-4xl font-medium mr-1">
+          {balance.toLocaleString()}
+        </span>
+        <span className="pb-1">
+          Light Rider credits remaining{" "}
+          <HintIcon
+            text={`1 credit buys ${BYTES_PER_CREDIT} bytes of entropy`}
+          />
+        </span>
       </p>
 
       <div className="flex w-full flex-wrap justify-between items-end gap-3 mt-8">
