@@ -19,7 +19,7 @@ import {
   MdGrain,
   MdMemory,
   MdOutlineDiamond,
-  MdWaves
+  MdWaves,
 } from "react-icons/md";
 
 import { RiAtomLine } from "react-icons/ri";
@@ -150,25 +150,15 @@ export const SITE_SOURCES: SiteSource[] = [
     tier: "highest_quality",
   },
   // --- Coming soon -----------------------------------------------------------
-  ...(
-    [
-      ["ibm_boston_001", "IBM Boston"],
-      ["ibm_fez_001", "IBM Fez"],
-      ["ibm_kingston_001", "IBM Kingston"],
-      ["ibm_marrakesh_001", "IBM Marrakesh"],
-      ["ibm_miami_001", "IBM Miami"],
-      ["ibm_pittsburgh_001", "IBM Pittsburgh"],
-    ] as const
-  ).map(
-    ([id, name]): SiteSource => ({
-      id,
-      name,
-      tag: "QPU",
-      kind: "Superconducting quantum processor",
-      tier: "highest_quality",
-      comingSoon: true,
-    }),
-  ),
+
+  {
+    id: "ionq_forte_001",
+    name: "IonQ Forte",
+    tag: "QPU",
+    kind: "Trapped ion quantum processor",
+    tier: "highest_quality",
+    comingSoon: true,
+  },
   {
     id: "rdseed_local_001",
     name: "RDSEED",
@@ -306,7 +296,11 @@ export function sourceDisplayName(id: string): string {
 
 /** What kind of draw a receipt describes, from its own `policy` field, named as the Get Entropy tabs are. */
 export function modeFromPolicy(policy: string): string {
-  if (policy === "single_source" || policy === "multi_source" || policy === "custom_pool")
+  if (
+    policy === "single_source" ||
+    policy === "multi_source" ||
+    policy === "custom_pool"
+  )
     return "Custom pool";
   return "Preset pool";
 }
