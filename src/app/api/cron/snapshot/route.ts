@@ -74,7 +74,9 @@ export async function GET(request: Request) {
   } else {
     try {
       const { count } = await db.poolSnapshot.createMany({
-        data: poolsRes.value.map((p) => ({
+        // EMS reports a sentinel near 2^64 for DRBG-backed pools (no fixed
+        // size); it overflows BIGINT and isn't a real inventory, so skip it.
+        data: poolsRes.value.filter((p) => Number(p.bytes_available) < 2 ** 50).map((p) => ({
           takenAt,
           poolId: p.pool_id,
           bytesAvailable: BigInt(Math.max(0, Math.trunc(Number(p.bytes_available) || 0))),
