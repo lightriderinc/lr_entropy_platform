@@ -100,3 +100,36 @@ model RevokedLogtoSession {
   @@index([expiresAt])
   @@map("revoked_logto_sessions")
 }
+
+// Dashboard analytics history. EMS keeps no time series (each heartbeat
+// overwrites a source's row, and pool fill is a live ring read), so
+// /api/cron/snapshot records both every 10 minutes. All rows from one run
+// share the same takenAt. Rows older than 30 days are pruned by that route.
+
+/// One source's EMS admin registry state at one snapshot.
+model SourceSnapshot {
+  id                 BigInt   @id @default(autoincrement())
+  takenAt            DateTime @map("taken_at")
+  sourceId           String   @map("source_id")
+  status             String // online | offline | unknown
+  enabled            Boolean
+  qualityScore       Float    @map("quality_score")
+  /// Cumulative bytes produced; diff consecutive snapshots for a rate.
+  bytesProduced      BigInt   @map("bytes_produced")
+  cloudJobs          Int      @map("cloud_jobs")
+  autoDisabledReason String?  @map("auto_disabled_reason")
+
+  @@index([takenAt])
+  @@map("source_snapshots")
+}
+
+/// One tier pool's ring fill at one snapshot.
+model PoolSnapshot {
+  id             BigInt   @id @default(autoincrement())
+  takenAt        DateTime @map("taken_at")
+  poolId         String   @map("pool_id")
+  bytesAvailable BigInt   @map("bytes_available")
+
+  @@index([takenAt])
+  @@map("pool_snapshots")
+}

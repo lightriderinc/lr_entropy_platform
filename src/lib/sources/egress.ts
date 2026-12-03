@@ -1,8 +1,8 @@
 import type { EntropyCatalog, MultiSourceStatus, SourceStatus } from "@/lib/entropy/modes";
 
 // Server-only: EMS egress (data plane) calls. The admin registry lives in
-// ./ems.ts; this file is the egress side. Like getSources(), call these
-// directly from server code rather than through this app's own /api routes.
+// ./ems.ts; this file is the egress side. Call these directly from server
+// code rather than through this app's own /api routes.
 
 export const EMS_EGRESS = process.env.EMS_EGRESS_URL ?? "http://93.127.215.63:7081";
 
@@ -20,10 +20,28 @@ export function egressHeaders(): Record<string, string> {
   return headers;
 }
 
+const EGRESS_TIMEOUT_MS = 5_000;
+
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${EMS_EGRESS}${path}`, { headers: egressHeaders(), cache: "no-store" });
+  const res = await fetch(`${EMS_EGRESS}${path}`, {
+    headers: egressHeaders(),
+    cache: "no-store",
+    signal: AbortSignal.timeout(EGRESS_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`egress ${path} returned ${res.status}`);
   return (await res.json()) as T;
+}
+
+/** One tier pool's ring, as GET /v1/entropy/pools reports it right now. */
+export type PoolInventory = {
+  pool_id: string;
+  /** Bytes in the ring at this instant (a live read, not a history). */
+  bytes_available: number;
+};
+
+/** Every pool ring and its current fill. Throws when the egress is unreachable. */
+export function getPoolInventory(): Promise<PoolInventory[]> {
+  return getJson<PoolInventory[]>("/v1/entropy/pools");
 }
 
 /** Single-source catalog: each source's own ring, ready / empty / unavailable. */

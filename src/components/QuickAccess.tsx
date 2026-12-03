@@ -21,7 +21,7 @@ export default async function QuickAccess() {
             icon={GiPerspectiveDiceSixFacesRandom}
             title="Ready to generate?"
             href="/entropy"
-            desc="Pick a source and draw verified random bytes with a signed receipt."
+            desc="Pick a source and draw verified random bytes."
           />
         )}
       </div>
