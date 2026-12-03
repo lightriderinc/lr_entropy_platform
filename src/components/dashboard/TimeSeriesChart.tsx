@@ -11,7 +11,7 @@ import {
   YAxis,
   type TooltipContentProps,
 } from "recharts";
-import { formatBytes } from "@/lib/dashboard/format";
+import { formatBytes, formatValue } from "@/lib/dashboard/format";
 
 export type ChartSeries = { key: string; name: string; color: string };
 /** One time bucket: `t` (ms) plus a value per series key (null = gap). */
@@ -30,10 +30,6 @@ const dateTimeFmt = new Intl.DateTimeFormat(undefined, {
   hour: "2-digit",
   minute: "2-digit",
 });
-
-function formatValue(v: number, unit: Unit): string {
-  return unit === "bytes" ? formatBytes(v) : `${Math.round(v * 10) / 10}/100`;
-}
 
 function ChartTooltip({ active, payload, label, unit }: TooltipContentProps<number, string> & { unit: Unit }) {
   if (!active || !payload?.length) return null;

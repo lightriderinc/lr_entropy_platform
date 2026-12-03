@@ -38,9 +38,19 @@ export type SourceKind = "QPU" | "QRNG" | "Hardware" | "Public beacon" | "Simula
  */
 export function sourceKind(sourceType: string, sourceId: string): SourceKind {
   const s = `${sourceType} ${sourceId}`.toLowerCase();
-  if (/simulat|\bsim_/.test(s)) return "Simulated";
+  // "sim_dev_001", "lightrider_qec_sim_001", or a simulated source_type.
+  if (/simulat|(^|[\s_])sim(_|$)/.test(s)) return "Simulated";
   if (/beacon/.test(s)) return "Public beacon";
   if (/qpu|iqm|resonance|ibm|rigetti|ionq|cloud_quantum|qec/.test(s)) return "QPU";
   if (/rdseed|jitter|hwrng|trng|hardware/.test(s)) return "Hardware";
   return "QRNG";
+}
+
+export type ValueUnit = "quality" | "bytes" | "count";
+
+/** A chart value in its unit: "87/100", "1.5 MiB", "1,204". */
+export function formatValue(v: number, unit: ValueUnit): string {
+  if (unit === "bytes") return formatBytes(v);
+  if (unit === "quality") return `${Math.round(v * 10) / 10}/100`;
+  return Math.round(v).toLocaleString("en-US");
 }

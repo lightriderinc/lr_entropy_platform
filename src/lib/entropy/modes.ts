@@ -284,6 +284,7 @@ const SOURCE_NAMES: Record<string, string> = {
   nist_beacon_001: "NIST Beacon",
   inmetro_beacon_001: "Inmetro Beacon",
   rdseed_local_001: "RDSEED (host kernel RNG)",
+  jitter_local_001: "CPU jitter RNG",
   hwrng_qv_001: "Host hardware RNG",
   hwrng_hq_001: "Host hardware RNG",
   ql_lab_001: "Quantum Light (lab stand-in)",

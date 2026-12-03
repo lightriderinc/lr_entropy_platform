@@ -1,22 +1,29 @@
 import StatCard from "@/components/StatCard";
+import CategoryBarChart, { type BarDatum } from "@/components/dashboard/CategoryBarChart";
+import DonutChart, { type DonutSlice } from "@/components/dashboard/DonutChart";
 import TimeSeriesChart, { type ChartRow, type ChartSeries } from "@/components/dashboard/TimeSeriesChart";
-import {
-  loadDashboard,
-  type PoolPoint,
-  type QualityPoint,
-} from "@/lib/dashboard/data";
-import { formatBytes, formatRelative, sourceKind } from "@/lib/dashboard/format";
+import { loadDashboard, type DrawStats, type PoolPoint, type QualityPoint } from "@/lib/dashboard/data";
+import { formatBytes, formatRelative, sourceKind, type SourceKind } from "@/lib/dashboard/format";
 import { POOL_OPTIONS, sourceDisplayName } from "@/lib/entropy/modes";
+import { poolKeyLabel } from "@/lib/receipts/pools";
 import type { PoolInventory } from "@/lib/sources/egress";
 import type { SourceDetail } from "@/lib/sources/ems";
 
 // Categorical series colors, fixed order (validated: light surface, all checks
-// pass; contrast relief comes from the legend, tooltip and the table below).
+// pass; contrast relief comes from legends, tooltips and the table below).
 const SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
 const OVERFLOW_COLOR = "#919191";
 
+/** Each tier pool keeps one color across the 24 h line and the "now" bars. */
+const POOL_COLOR = Object.fromEntries(POOL_OPTIONS.map((p, i) => [p.poolId, SERIES_COLORS[i]]));
+/** Source mix slices, in fixed order and color. */
+const KIND_ORDER: Exclude<SourceKind, "Simulated">[] = ["QPU", "QRNG", "Hardware", "Public beacon"];
+
 const isActive = (s: SourceDetail) => s.status === "online" && s.enabled;
 const hasQuality = (q: number) => q > 0;
+const byValueDesc = (a: BarDatum, b: BarDatum) => b.value - a.value || a.label.localeCompare(b.label);
+
+const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function poolBytes(pools: PoolInventory[] | null, poolId: string): string {
   const p = pools?.find((x) => x.pool_id === poolId);
@@ -68,18 +75,74 @@ function qualityChart(history: QualityPoint[], live: SourceDetail[] | null) {
 
 function poolChart(history: PoolPoint[]) {
   const present = new Set(history.map((p) => p.poolId));
-  const series: ChartSeries[] = POOL_OPTIONS.map((p, i) => ({
+  const series: ChartSeries[] = POOL_OPTIONS.filter((p) => present.has(p.poolId)).map((p) => ({
     key: p.poolId,
     name: p.name,
-    color: SERIES_COLORS[i],
-  })).filter((s) => present.has(s.key));
+    color: POOL_COLOR[p.poolId],
+  }));
   return { rows: toRows(history, (p) => p.poolId, (p) => p.bytes), series };
 }
 
-function Section({ title, range, children }: { title: string; range?: string; children: React.ReactNode }) {
+// --- Live EMS charts --------------------------------------------------------
+
+function qualityBars(sources: SourceDetail[]): BarDatum[] {
+  return sources
+    .filter((s) => isActive(s) && hasQuality(s.qualityScore))
+    .map((s) => ({ label: sourceDisplayName(s.sourceId), value: s.qualityScore }))
+    .sort(byValueDesc);
+}
+
+function producedBars(sources: SourceDetail[]): BarDatum[] {
+  return sources
+    .filter((s) => s.bytesProduced > 0)
+    .map((s) => ({ label: sourceDisplayName(s.sourceId), value: s.bytesProduced }))
+    .sort(byValueDesc);
+}
+
+function quantumJobBars(sources: SourceDetail[]): BarDatum[] {
+  return sources
+    .filter((s) => sourceKind(s.sourceType, s.sourceId) === "QPU")
+    .map((s) => ({ label: sourceDisplayName(s.sourceId), value: s.cloudJobs }))
+    .sort(byValueDesc);
+}
+
+function sourceMix(sources: SourceDetail[]): DonutSlice[] {
+  const counts = new Map<SourceKind, number>();
+  for (const s of sources) {
+    const k = sourceKind(s.sourceType, s.sourceId);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return KIND_ORDER.map((k, i) => ({ label: k, value: counts.get(k) ?? 0, color: SERIES_COLORS[i] })).filter(
+    (d) => d.value > 0,
+  );
+}
+
+function poolNowBars(pools: PoolInventory[]): BarDatum[] {
+  return POOL_OPTIONS.flatMap((p) => {
+    const inv = pools.find((x) => x.pool_id === p.poolId);
+    return inv ? [{ label: p.name, value: inv.bytes_available, color: POOL_COLOR[p.poolId] }] : [];
+  });
+}
+
+// --- Draw charts (this site's own draws table) -----------------------------
+
+function servedDaily(stats: DrawStats): BarDatum[] {
+  return stats.daily.map((d) => ({ label: dayFmt.format(new Date(`${d.day}T00:00:00Z`)), value: d.bytes }));
+}
+
+function servedBySource(stats: DrawStats): BarDatum[] {
+  return stats.byKey
+    .filter((k) => k.bytes > 0)
+    .map((k) => ({ label: poolKeyLabel(k.key), value: k.bytes }))
+    .sort(byValueDesc);
+}
+
+// --- Layout -----------------------------------------------------------------
+
+function ChartCard({ title, range, children }: { title: string; range?: string; children: React.ReactNode }) {
   return (
-    <section className="mb-12">
-      <h2 className="mb-4 flex flex-wrap items-baseline gap-x-3 text-xl font-semibold text-gray-600">
+    <section className="default-radius min-w-0 border border-gray-100 p-4">
+      <h2 className="mb-4 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold text-gray-600">
         {title}
         {range && <span className="text-sm font-normal text-gray-400">{range}</span>}
       </h2>
@@ -88,16 +151,20 @@ function Section({ title, range, children }: { title: string; range?: string; ch
   );
 }
 
-function ChartPanel({ rows, series, unit }: { rows: ChartRow[]; series: ChartSeries[]; unit: "quality" | "bytes" }) {
-  return (
-    <div className="default-radius border border-gray-100 p-4">
-      {rows.length && series.length ? (
-        <TimeSeriesChart rows={rows} series={series} unit={unit} />
-      ) : (
-        <p className="py-6 text-center text-sm text-gray-400">No data yet</p>
-      )}
-    </div>
+function NoData() {
+  return <p className="py-6 text-center text-sm text-gray-400">No data yet</p>;
+}
+
+function Bars({ data, unit, orientation, domainMax }: Parameters<typeof CategoryBarChart>[0]) {
+  return data.length ? (
+    <CategoryBarChart data={data} unit={unit} orientation={orientation} domainMax={domainMax} />
+  ) : (
+    <NoData />
   );
+}
+
+function Lines({ rows, series, unit }: { rows: ChartRow[]; series: ChartSeries[]; unit: "quality" | "bytes" }) {
+  return rows.length && series.length ? <TimeSeriesChart rows={rows} series={series} unit={unit} /> : <NoData />;
 }
 
 function StatusCell({ source }: { source: SourceDetail }) {
@@ -107,10 +174,7 @@ function StatusCell({ source }: { source: SourceDetail }) {
       ? ["Online", "bg-emerald-500", "text-emerald-700"]
       : ["Offline", "bg-gray-400", "text-gray-400"];
   return (
-    <span
-      title={source.autoDisabledReason ?? undefined}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${text} ${source.autoDisabledReason ? "cursor-help" : ""}`}
-    >
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${text}`}>
       <span className={`h-2 w-2 rounded-full ${dot}`} />
       {label}
     </span>
@@ -165,9 +229,11 @@ function SourceTable({ sources, now }: { sources: SourceDetail[]; now: number })
   );
 }
 
-/** Dashboard analytics: live EMS cards and table, 24 h charts from our snapshots. */
+const CARD_GRID = "mb-12 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4";
+
+/** Dashboard analytics: live EMS cards, charts and table; 24 h snapshot and 30 day draw charts. */
 export default async function DashboardAnalytics() {
-  const { sources, pools, signingAlg, qualityHistory, poolHistory, now } = await loadDashboard();
+  const { sources, pools, signingAlg, qualityHistory, poolHistory, drawStats, now } = await loadDashboard();
 
   const active = sources?.filter(isActive) ?? null;
   const scored = active?.filter((s) => hasQuality(s.qualityScore)) ?? [];
@@ -177,40 +243,73 @@ export default async function DashboardAnalytics() {
 
   const quality = qualityChart(qualityHistory ?? [], sources);
   const poolSeries = poolChart(poolHistory ?? []);
+  const live = sources ?? [];
+  const mix = sourceMix(live);
 
   return (
     <>
-      <div className="mb-12 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className={CARD_GRID}>
         <StatCard label="Registered sources" value={sources ? String(sources.length) : "-"} />
         <StatCard label="Active sources" value={active ? String(active.length) : "-"} />
         <StatCard label="Average quality" value={avgQuality} />
+        <StatCard label="Signing algorithm" value={signingAlg ?? "-"} />
         <StatCard label="Quantum verified pool" value={poolBytes(pools, "pool_quantum_verified")} />
         <StatCard label="Highest quality pool" value={poolBytes(pools, "pool_highest_quality")} />
-        <StatCard label="Signing algorithm" value={signingAlg ?? "-"} />
+        <StatCard label="Total entropy served" value={drawStats ? formatBytes(drawStats.totalBytes) : "-"} />
+        <StatCard label="Draws (30 days)" value={drawStats ? drawStats.draws.toLocaleString("en-US") : "-"} />
       </div>
 
-      <Section title="Entropy source quality" range="Last 24 hours">
-        <ChartPanel rows={quality.rows} series={quality.series} unit="quality" />
-      </Section>
+      <div className="mb-12 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <ChartCard title="Entropy source quality" range="Last 24 hours">
+          <Lines rows={quality.rows} series={quality.series} unit="quality" />
+        </ChartCard>
+        <ChartCard title="Quality by source">
+          <Bars data={qualityBars(live)} unit="quality" domainMax={100} />
+        </ChartCard>
+
+        <ChartCard title="Pool inventory" range="Last 24 hours">
+          <Lines rows={poolSeries.rows} series={poolSeries.series} unit="bytes" />
+        </ChartCard>
+        <ChartCard title="Pool inventory now">
+          <Bars data={poolNowBars(pools ?? [])} unit="bytes" />
+        </ChartCard>
+
+        <ChartCard title="Entropy produced by source">
+          <Bars data={producedBars(live)} unit="bytes" />
+        </ChartCard>
+        <ChartCard title="Quantum jobs">
+          <Bars data={quantumJobBars(live)} unit="count" />
+        </ChartCard>
+
+        <ChartCard title="Entropy served" range="Last 30 days">
+          {drawStats?.daily.some((d) => d.bytes > 0) ? (
+            <CategoryBarChart data={servedDaily(drawStats)} unit="bytes" orientation="vertical" />
+          ) : (
+            <NoData />
+          )}
+        </ChartCard>
+        <ChartCard title="Draws by source" range="Last 30 days">
+          <Bars data={drawStats ? servedBySource(drawStats) : []} unit="bytes" />
+        </ChartCard>
+
+        <ChartCard title="Source mix">{mix.length ? <DonutChart data={mix} /> : <NoData />}</ChartCard>
+      </div>
 
       {sources && sources.length > 0 && (
-        <Section title="Entropy source monitoring">
+        <section className="mb-12">
+          <h2 className="mb-4 text-xl font-semibold text-gray-600">Entropy source monitoring</h2>
           <SourceTable sources={sources} now={now} />
-        </Section>
+        </section>
       )}
-
-      <Section title="Pool inventory" range="Last 24 hours">
-        <ChartPanel rows={poolSeries.rows} series={poolSeries.series} unit="bytes" />
-      </Section>
     </>
   );
 }
 
-/** Same footprint as the section, while EMS and the database are read. */
+/** Same footprint as the cards, while EMS and the database are read. */
 export function DashboardAnalyticsSkeleton() {
   return (
-    <div className="mb-12 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-      {Array.from({ length: 6 }, (_, i) => (
+    <div className={CARD_GRID}>
+      {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="default-radius h-24 animate-pulse bg-gray-50" />
       ))}
     </div>
