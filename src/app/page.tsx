@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import CreditsSummary from "@/components/billing/CreditsSummary";
 import LowCreditsBanner from "@/components/billing/LowCreditsBanner";
 import QuickAccess from "@/components/QuickAccess";
+import DashboardAnalytics, { DashboardAnalyticsSkeleton } from "@/components/dashboard/DashboardAnalytics";
 import { getSession } from "@/lib/auth/session";
 
 export default async function DashboardPage() {
@@ -25,6 +27,10 @@ export default async function DashboardPage() {
           </div>
         </>
       )}
+
+      <Suspense fallback={<DashboardAnalyticsSkeleton />}>
+        <DashboardAnalytics />
+      </Suspense>
 
       <QuickAccess />
     </div>
