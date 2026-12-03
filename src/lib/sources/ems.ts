@@ -1,56 +1,86 @@
-import { isHiddenSource } from "@/lib/entropy/modes";
-import type { Source } from "./filters";
+// Server-only: EMS admin registry calls. The egress (data plane) side lives
+// in ./egress.ts. Call these directly from server code, never through this
+// app's own /api routes (a server-side fetch to the app's own URL breaks on
+// protected preview deployments).
 
 const EMS_ADMIN = process.env.EMS_ADMIN_URL ?? "http://93.127.215.63:5001";
+const ADMIN_TIMEOUT_MS = 5_000;
 
-// The "Source cards" tab on Get Entropy (each card draws from the tier pool
-// its source feeds). Keyed by source_id from EMS. Hidden sources (public
-// beacons etc., see isHiddenSource) are never listed.
-const SOURCE_META: Record<string, Omit<Source, "online">> = {
-  anu_aws_001: {
-    name: "ANU Quantum RNG",
-    type: "Quantum optical source (photon vacuum)",
-    policy: "highest-quality",
-  },
-  cisco_qrng_001: {
-    name: "Cisco Outshift QRNG",
-    type: "Cloud quantum random number generator",
-    policy: "highest-quality",
-  },
-  iqm_resonance_001: {
-    name: "IQM Resonance",
-    type: "Superconducting QPU with optional QEC error correction",
-    policy: "highest-quality",
-  },
-  rdseed_local_001: {
-    name: "RDSEED",
-    type: "CPU hardware entropy pool",
-    policy: "fastest",
-  },
+/** One row of GET /api/v1/sources, as EMS admin sends it (only the fields used here). */
+type AdminSourceRow = {
+  source_id: string;
+  source_type: string;
+  status: string; // online | offline | unknown
+  quality_score: number; // 0-100
+  last_seen?: string | null;
+  capabilities?: {
+    bytes_produced?: number;
+    cloud_jobs?: number;
+    settings?: {
+      enabled?: boolean;
+      budget_cap_bytes?: number | null;
+      /** Set by a collector that disabled itself (e.g. upstream API forbidden). */
+      auto_disabled_reason?: string;
+    };
+  } | null;
 };
+
+/** A source's registry state at the moment it was read. */
+export type SourceDetail = {
+  sourceId: string;
+  sourceType: string;
+  status: string;
+  /** ISO timestamp of the collector's last heartbeat, or null if never seen. */
+  lastSeen: string | null;
+  qualityScore: number;
+  /** Operator toggle; a source with no setting is enabled. */
+  enabled: boolean;
+  /** Cumulative bytes this source has produced (overwritten on each heartbeat). */
+  bytesProduced: number;
+  /** Cumulative cloud QPU jobs; 0 for non-cloud sources. */
+  cloudJobs: number;
+  budgetCapBytes: number | null;
+  autoDisabledReason: string | null;
+};
+
+async function fetchAdminSources(): Promise<AdminSourceRow[]> {
+  const res = await fetch(`${EMS_ADMIN}/api/v1/sources`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(ADMIN_TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`EMS returned ${res.status}`);
+  return (await res.json()) as AdminSourceRow[];
+}
+
+/** Coerce an optional JSON number to a finite, non-negative integer. */
+function count(n: unknown): number {
+  const v = Number(n ?? 0);
+  return Number.isFinite(v) && v > 0 ? Math.trunc(v) : 0;
+}
+
+/** Every registered source with its current state. Throws when EMS is unreachable. */
+export async function getSourceDetails(): Promise<SourceDetail[]> {
+  const rows = await fetchAdminSources();
+  return rows.map((s) => {
+    const caps = s.capabilities ?? {};
+    const settings = caps.settings ?? {};
+    return {
+      sourceId: s.source_id,
+      sourceType: s.source_type,
+      status: s.status,
+      lastSeen: s.last_seen ?? null,
+      qualityScore: Number(s.quality_score) || 0,
+      enabled: settings.enabled !== false,
+      bytesProduced: count(caps.bytes_produced),
+      cloudJobs: count(caps.cloud_jobs),
+      budgetCapBytes: settings.budget_cap_bytes ?? null,
+      autoDisabledReason: settings.auto_disabled_reason || null,
+    };
+  });
+}
 
 /** EMS admin registry: source_id -> online? Throws when EMS is unreachable. */
 export async function fetchSourceOnline(): Promise<Record<string, boolean>> {
-  const res = await fetch(`${EMS_ADMIN}/api/v1/sources`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`EMS returned ${res.status}`);
-  const rows = (await res.json()) as { source_id: string; status: string }[];
+  const rows = await fetchAdminSources();
   return Object.fromEntries(rows.map((s) => [s.source_id, s.status === "online"]));
-}
-
-/**
- * Source cards with live online status from EMS. Call this directly from
- * server code rather than going through /api/sources over HTTP — a
- * server-side fetch to the app's own URL breaks on protected preview
- * deployments.
- */
-export async function getSources(): Promise<Source[]> {
-  const ids = Object.keys(SOURCE_META).filter((id) => !isHiddenSource(id));
-  try {
-    const online = await fetchSourceOnline();
-    return ids.filter((id) => id in online).map((id) => ({ ...SOURCE_META[id], online: online[id] }));
-  } catch (err) {
-    console.error("[getSources error]", err);
-    // Fall back to the hardcoded list if EMS is unreachable
-    return ids.map((id) => ({ ...SOURCE_META[id], online: true }));
-  }
 }
