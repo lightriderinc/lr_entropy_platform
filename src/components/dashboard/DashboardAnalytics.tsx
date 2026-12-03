@@ -2,10 +2,9 @@ import StatCard from "@/components/StatCard";
 import CategoryBarChart, { type BarDatum } from "@/components/dashboard/CategoryBarChart";
 import DonutChart, { type DonutSlice } from "@/components/dashboard/DonutChart";
 import TimeSeriesChart, { type ChartRow, type ChartSeries } from "@/components/dashboard/TimeSeriesChart";
-import { loadDashboard, type DrawStats, type PoolPoint, type QualityPoint } from "@/lib/dashboard/data";
+import { loadDashboard, type PoolPoint, type QualityPoint } from "@/lib/dashboard/data";
 import { formatBytes, formatRelative, sourceKind, type SourceKind } from "@/lib/dashboard/format";
 import { POOL_OPTIONS, sourceDisplayName } from "@/lib/entropy/modes";
-import { poolKeyLabel } from "@/lib/receipts/pools";
 import type { PoolInventory } from "@/lib/sources/egress";
 import type { SourceDetail } from "@/lib/sources/ems";
 
@@ -22,8 +21,6 @@ const KIND_ORDER: Exclude<SourceKind, "Simulated">[] = ["QPU", "QRNG", "Hardware
 const isActive = (s: SourceDetail) => s.status === "online" && s.enabled;
 const hasQuality = (q: number) => q > 0;
 const byValueDesc = (a: BarDatum, b: BarDatum) => b.value - a.value || a.label.localeCompare(b.label);
-
-const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 function poolBytes(pools: PoolInventory[] | null, poolId: string): string {
   const p = pools?.find((x) => x.pool_id === poolId);
@@ -92,16 +89,20 @@ function qualityBars(sources: SourceDetail[]): BarDatum[] {
     .sort(byValueDesc);
 }
 
+/** Quantum sources only (QPU and QRNG); host hardware RNGs would dwarf them. */
 function producedBars(sources: SourceDetail[]): BarDatum[] {
   return sources
-    .filter((s) => s.bytesProduced > 0)
+    .filter((s) => {
+      const k = sourceKind(s.sourceType, s.sourceId);
+      return (k === "QPU" || k === "QRNG") && s.bytesProduced > 0;
+    })
     .map((s) => ({ label: sourceDisplayName(s.sourceId), value: s.bytesProduced }))
     .sort(byValueDesc);
 }
 
 function quantumJobBars(sources: SourceDetail[]): BarDatum[] {
   return sources
-    .filter((s) => sourceKind(s.sourceType, s.sourceId) === "QPU")
+    .filter((s) => sourceKind(s.sourceType, s.sourceId) === "QPU" && s.cloudJobs > 0)
     .map((s) => ({ label: sourceDisplayName(s.sourceId), value: s.cloudJobs }))
     .sort(byValueDesc);
 }
@@ -115,26 +116,6 @@ function sourceMix(sources: SourceDetail[]): DonutSlice[] {
   return KIND_ORDER.map((k, i) => ({ label: k, value: counts.get(k) ?? 0, color: SERIES_COLORS[i] })).filter(
     (d) => d.value > 0,
   );
-}
-
-function poolNowBars(pools: PoolInventory[]): BarDatum[] {
-  return POOL_OPTIONS.flatMap((p) => {
-    const inv = pools.find((x) => x.pool_id === p.poolId);
-    return inv ? [{ label: p.name, value: inv.bytes_available, color: POOL_COLOR[p.poolId] }] : [];
-  });
-}
-
-// --- Draw charts (this site's own draws table) -----------------------------
-
-function servedDaily(stats: DrawStats): BarDatum[] {
-  return stats.daily.map((d) => ({ label: dayFmt.format(new Date(`${d.day}T00:00:00Z`)), value: d.bytes }));
-}
-
-function servedBySource(stats: DrawStats): BarDatum[] {
-  return stats.byKey
-    .filter((k) => k.bytes > 0)
-    .map((k) => ({ label: poolKeyLabel(k.key), value: k.bytes }))
-    .sort(byValueDesc);
 }
 
 // --- Layout -----------------------------------------------------------------
@@ -229,11 +210,11 @@ function SourceTable({ sources, now }: { sources: SourceDetail[]; now: number })
   );
 }
 
-const CARD_GRID = "mb-12 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-4";
+const CARD_GRID = "mb-12 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 lg:grid-cols-3";
 
-/** Dashboard analytics: live EMS cards, charts and table; 24 h snapshot and 30 day draw charts. */
+/** Dashboard analytics: live EMS cards, charts and table, plus 24 h snapshot charts. */
 export default async function DashboardAnalytics() {
-  const { sources, pools, signingAlg, qualityHistory, poolHistory, drawStats, now } = await loadDashboard();
+  const { sources, pools, signingAlg, qualityHistory, poolHistory, now } = await loadDashboard();
 
   const active = sources?.filter(isActive) ?? null;
   const scored = active?.filter((s) => hasQuality(s.qualityScore)) ?? [];
@@ -255,8 +236,6 @@ export default async function DashboardAnalytics() {
         <StatCard label="Signing algorithm" value={signingAlg ?? "-"} />
         <StatCard label="Quantum verified pool" value={poolBytes(pools, "pool_quantum_verified")} />
         <StatCard label="Highest quality pool" value={poolBytes(pools, "pool_highest_quality")} />
-        <StatCard label="Total entropy served" value={drawStats ? formatBytes(drawStats.totalBytes) : "-"} />
-        <StatCard label="Draws (30 days)" value={drawStats ? drawStats.draws.toLocaleString("en-US") : "-"} />
       </div>
 
       <div className="mb-12 grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -270,29 +249,14 @@ export default async function DashboardAnalytics() {
         <ChartCard title="Pool inventory" range="Last 24 hours">
           <Lines rows={poolSeries.rows} series={poolSeries.series} unit="bytes" />
         </ChartCard>
-        <ChartCard title="Pool inventory now">
-          <Bars data={poolNowBars(pools ?? [])} unit="bytes" />
-        </ChartCard>
+        <ChartCard title="Source mix">{mix.length ? <DonutChart data={mix} /> : <NoData />}</ChartCard>
 
-        <ChartCard title="Entropy produced by source">
+        <ChartCard title="Quantum entropy produced">
           <Bars data={producedBars(live)} unit="bytes" />
         </ChartCard>
         <ChartCard title="Quantum jobs">
           <Bars data={quantumJobBars(live)} unit="count" />
         </ChartCard>
-
-        <ChartCard title="Entropy served" range="Last 30 days">
-          {drawStats?.daily.some((d) => d.bytes > 0) ? (
-            <CategoryBarChart data={servedDaily(drawStats)} unit="bytes" orientation="vertical" />
-          ) : (
-            <NoData />
-          )}
-        </ChartCard>
-        <ChartCard title="Draws by source" range="Last 30 days">
-          <Bars data={drawStats ? servedBySource(drawStats) : []} unit="bytes" />
-        </ChartCard>
-
-        <ChartCard title="Source mix">{mix.length ? <DonutChart data={mix} /> : <NoData />}</ChartCard>
       </div>
 
       {sources && sources.length > 0 && (
@@ -309,7 +273,7 @@ export default async function DashboardAnalytics() {
 export function DashboardAnalyticsSkeleton() {
   return (
     <div className={CARD_GRID}>
-      {Array.from({ length: 8 }, (_, i) => (
+      {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="default-radius h-24 animate-pulse bg-gray-50" />
       ))}
     </div>

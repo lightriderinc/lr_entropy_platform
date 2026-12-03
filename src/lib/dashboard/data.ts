@@ -151,32 +151,40 @@ const cachedDrawStats = unstable_cache(
 
 export const getDrawStats = () => orNull<DrawStats>("draw stats", cachedDrawStats);
 
+/** Sources not seen for this long (or never) are left off the dashboard. */
+const STALE_MS = 7 * DAY_MS;
+/** EMS reports a sentinel near 2^64 for pools with no fixed size (DRBG-backed). */
+const MAX_REAL_POOL_BYTES = 2 ** 50;
+const isRealPool = (bytes: number) => Number.isFinite(bytes) && bytes >= 0 && bytes < MAX_REAL_POOL_BYTES;
+
 /** Simulated sources are never shown on the dashboard. */
 const isSimulated = (sourceId: string, sourceType = "") => sourceKind(sourceType, sourceId) === "Simulated";
 
 /** Every dashboard read at once, plus the time they were made (for "last seen"). */
 export async function loadDashboard() {
-  const [liveSources, pools, signingAlg, qualityHistory, poolHistory, drawStats] = await Promise.all([
+  const [liveSources, pools, signingAlg, qualityHistory, poolHistory] = await Promise.all([
     getLiveSources(),
     getLivePools(),
     getSigningAlg(),
     getQualityHistory(),
     getPoolHistory(),
-    getDrawStats(),
   ]);
+  const now = Date.now();
+  const isStale = (lastSeen: string | null) => {
+    const t = lastSeen ? Date.parse(lastSeen) : NaN;
+    return Number.isNaN(t) || now - t > STALE_MS;
+  };
   // Snapshot rows carry no source_type, so also drop ids EMS types as simulated.
   const simIds = new Set(liveSources?.filter((s) => isSimulated(s.sourceId, s.sourceType)).map((s) => s.sourceId));
   const shown = (id: string) => !simIds.has(id) && !isSimulated(id);
+  const sources = liveSources?.filter((s) => shown(s.sourceId) && !isStale(s.lastSeen)) ?? null;
+  const sourceIds = sources ? new Set(sources.map((s) => s.sourceId)) : null;
   return {
-    sources: liveSources?.filter((s) => shown(s.sourceId)) ?? null,
-    pools,
+    sources,
+    pools: pools?.filter((p) => isRealPool(p.bytes_available)) ?? null,
     signingAlg,
-    qualityHistory: qualityHistory?.filter((p) => shown(p.sourceId)) ?? null,
-    poolHistory,
-    drawStats: drawStats && {
-      ...drawStats,
-      byKey: drawStats.byKey.filter((k) => !k.key.startsWith("custom:") || shown(k.key.slice("custom:".length))),
-    },
-    now: Date.now(),
+    qualityHistory: qualityHistory?.filter((p) => shown(p.sourceId) && (!sourceIds || sourceIds.has(p.sourceId))) ?? null,
+    poolHistory: poolHistory?.filter((p) => isRealPool(p.bytes)) ?? null,
+    now,
   };
 }

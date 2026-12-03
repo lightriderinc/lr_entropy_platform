@@ -79,7 +79,7 @@ export default function CategoryBarChart({
           {horizontal ? (
             <>
               <XAxis {...valueAxis} />
-              <YAxis {...categoryAxis} width={150} axisLine={false} interval={0} />
+              <YAxis {...categoryAxis} width={170} axisLine={false} interval={0} />
             </>
           ) : (
             <>
