@@ -75,7 +75,7 @@ export default function TimeSeriesChart({
             minTickGap={40}
           />
           <YAxis
-            domain={unit === "quality" ? [0, 100] : [0, "auto"]}
+            domain={unit === "quality" ? [(min: number) => Math.max(0, Math.floor((min - 5) / 10) * 10), 100] : [0, "auto"]}
             tickFormatter={(v: number) => (unit === "bytes" ? formatBytes(v) : String(v))}
             stroke={AXIS}
             tick={{ fill: TICK, fontSize: 12 }}

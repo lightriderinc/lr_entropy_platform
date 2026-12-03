@@ -10,7 +10,10 @@ import type { SourceDetail } from "@/lib/sources/ems";
 
 // Categorical series colors, fixed order (validated: light surface, all checks
 // pass; contrast relief comes from legends, tooltips and the table below).
-const SERIES_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"];
+const SERIES_COLORS = [
+  "#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17",
+  "#6a4ce2", "#ec4647", "#0aa5c2", "#8c564b", "#b5179e", "#5c6b00",
+];
 const OVERFLOW_COLOR = "#919191";
 
 /** Each tier pool keeps one color across the 24 h line and the "now" bars. */
