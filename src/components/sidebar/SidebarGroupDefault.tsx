@@ -1,5 +1,7 @@
 import { FaDice } from "react-icons/fa";
+import { FaChartPie } from "react-icons/fa6";
 import { HiMiniSquare3Stack3D } from "react-icons/hi2";
+import { IoDocumentTextSharp } from "react-icons/io5";
 import { MdCode, MdDashboard } from "react-icons/md";
 import { PiReceiptFill } from "react-icons/pi";
 import SidebarNavGroup from "./SidebarNavGroup";
@@ -35,9 +37,15 @@ export default function SidebarGroupDefault({
             onNavigate={onNavigate}
           />
         )}
+        <SidebarNavItem
+          name="Analytics"
+          href="#"
+          icon={FaChartPie}
+          onNavigate={onNavigate}
+        />
       </SidebarNavGroup>
 
-      <SidebarNavGroup label="Explore">
+      <SidebarNavGroup label="Resources">
         <SidebarNavItem
           name="Sources"
           href="/sources"
@@ -48,6 +56,13 @@ export default function SidebarGroupDefault({
           name="Developers"
           href="/developers"
           icon={MdCode}
+          onNavigate={onNavigate}
+        />
+        <SidebarNavItem
+          name="Documentation"
+          external
+          href="https://docs.lightriderinc.com/"
+          icon={IoDocumentTextSharp}
           onNavigate={onNavigate}
         />
       </SidebarNavGroup>

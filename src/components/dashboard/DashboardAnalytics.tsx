@@ -1,7 +1,9 @@
 import StatCard from "@/components/StatCard";
 import CategoryBarChart, { type BarDatum } from "@/components/dashboard/CategoryBarChart";
 import DonutChart, { type DonutSlice } from "@/components/dashboard/DonutChart";
+import InfoPopover from "@/components/dashboard/InfoPopover";
 import TimeSeriesChart, { type ChartRow, type ChartSeries } from "@/components/dashboard/TimeSeriesChart";
+import * as INFO from "@/components/dashboard/analyticsInfo";
 import { loadDashboard, type PoolPoint, type QualityPoint } from "@/lib/dashboard/data";
 import { formatBytes, formatRelative, sourceKind, type SourceKind } from "@/lib/dashboard/format";
 import { POOL_OPTIONS, sourceDisplayName } from "@/lib/entropy/modes";
@@ -123,11 +125,24 @@ function sourceMix(sources: SourceDetail[]): DonutSlice[] {
 
 // --- Layout -----------------------------------------------------------------
 
-function ChartCard({ title, range, children }: { title: string; range?: string; children: React.ReactNode }) {
+function ChartCard({
+  title,
+  range,
+  info,
+  children,
+}: {
+  title: string;
+  range?: string;
+  info: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section className="default-radius min-w-0 border border-gray-100 p-4">
-      <h2 className="mb-4 flex flex-wrap items-baseline gap-x-3 text-lg font-semibold text-gray-600">
-        {title}
+      <h2 className="mb-4 flex flex-wrap items-center gap-x-3 text-lg font-semibold text-gray-600">
+        <span className="flex items-center gap-1">
+          {title}
+          <InfoPopover title={title}>{info}</InfoPopover>
+        </span>
         {range && <span className="text-sm font-normal text-gray-400">{range}</span>}
       </h2>
       {children}
@@ -233,38 +248,49 @@ export default async function DashboardAnalytics() {
   return (
     <>
       <div className={CARD_GRID}>
-        <StatCard label="Registered sources" value={sources ? String(sources.length) : "-"} />
-        <StatCard label="Active sources" value={active ? String(active.length) : "-"} />
-        <StatCard label="Average quality" value={avgQuality} />
-        <StatCard label="Signing algorithm" value={signingAlg ?? "-"} />
-        <StatCard label="Quantum verified pool" value={poolBytes(pools, "pool_quantum_verified")} />
-        <StatCard label="Highest quality pool" value={poolBytes(pools, "pool_highest_quality")} />
+        <StatCard label="Registered sources" value={sources ? String(sources.length) : "-"} info={INFO.INFO_REGISTERED} />
+        <StatCard label="Active sources" value={active ? String(active.length) : "-"} info={INFO.INFO_ACTIVE} />
+        <StatCard label="Average quality" value={avgQuality} info={INFO.INFO_AVG_QUALITY} />
+        <StatCard label="Signing algorithm" value={signingAlg ?? "-"} info={INFO.INFO_SIGNING} />
+        <StatCard
+          label="Quantum verified pool"
+          value={poolBytes(pools, "pool_quantum_verified")}
+          info={INFO.INFO_QV_POOL}
+        />
+        <StatCard
+          label="Highest quality pool"
+          value={poolBytes(pools, "pool_highest_quality")}
+          info={INFO.INFO_HQ_POOL}
+        />
       </div>
 
       <div className="mb-12 grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ChartCard title="Entropy source quality" range="Last 24 hours">
+        <ChartCard title="Entropy source quality" range="Last 24 hours" info={INFO.INFO_QUALITY_HISTORY}>
           <Lines rows={quality.rows} series={quality.series} unit="quality" />
         </ChartCard>
-        <ChartCard title="Quality by source">
+        <ChartCard title="Quality by source" info={INFO.INFO_QUALITY_BARS}>
           <Bars data={qualityBars(live)} unit="quality" domainMax={100} />
         </ChartCard>
 
-        <ChartCard title="Pool inventory" range="Last 24 hours">
+        <ChartCard title="Pool inventory" range="Last 24 hours" info={INFO.INFO_POOL_HISTORY}>
           <Lines rows={poolSeries.rows} series={poolSeries.series} unit="bytes" />
         </ChartCard>
-        <ChartCard title="Source mix">{mix.length ? <DonutChart data={mix} /> : <NoData />}</ChartCard>
+        <ChartCard title="Source mix" info={INFO.INFO_SOURCE_MIX}>{mix.length ? <DonutChart data={mix} /> : <NoData />}</ChartCard>
 
-        <ChartCard title="Quantum entropy produced">
+        <ChartCard title="Quantum entropy produced" info={INFO.INFO_PRODUCED}>
           <Bars data={producedBars(live)} unit="bytes" />
         </ChartCard>
-        <ChartCard title="Quantum jobs">
+        <ChartCard title="Quantum jobs" info={INFO.INFO_JOBS}>
           <Bars data={quantumJobBars(live)} unit="count" />
         </ChartCard>
       </div>
 
       {sources && sources.length > 0 && (
         <section className="mb-12">
-          <h2 className="mb-4 text-xl font-semibold text-gray-600">Entropy source monitoring</h2>
+          <h2 className="mb-4 flex items-center gap-1 text-xl font-semibold text-gray-600">
+            Entropy source monitoring
+            <InfoPopover title="Entropy source monitoring">{INFO.INFO_MONITORING}</InfoPopover>
+          </h2>
           <SourceTable sources={sources} now={now} />
         </section>
       )}
