@@ -136,9 +136,9 @@ export const DEFAULT_DRIFT_CONFIG: DriftConfig = {
   car: {
     length: 64,
     width: 30,
-    frontAxle: 0.62,
-    rearAxle: 0.6,
-    track: 0.82,
+    frontAxle: 0.6,
+    rearAxle: 0.55,
+    track: 0.85,
     shadow: "drop-shadow(0 6px 6px rgba(0,0,0,0.45))",
   },
 
