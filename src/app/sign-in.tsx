@@ -11,11 +11,12 @@ const SignIn = ({ onSignIn }: Props) => {
     <LRButton
       type="button"
       variant="primary"
+      className="min-w-[110px]"
       onClick={() => {
         onSignIn();
       }}
     >
-      Sign In
+      Log in
     </LRButton>
   );
 };
