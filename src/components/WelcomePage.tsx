@@ -79,6 +79,7 @@ export default function WelcomePage() {
                     icon={SiHuggingface}
                     external
                     description="Synthetic datasets created from trusted entropy."
+                    wide
                   />
                 </div>
               </div>
