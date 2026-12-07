@@ -1,9 +1,9 @@
 import CreditsSummary from "@/components/billing/CreditsSummary";
 import LowCreditsBanner from "@/components/billing/LowCreditsBanner";
 import DashboardFooterLinks from "@/components/dashboard/DashboadFooterLinks";
-import DashboardOverview, {
-  DashboardOverviewSkeleton,
-} from "@/components/dashboard/DashboardOverview";
+import DashboardLatestSubmissions, {
+  DashboardLatestSubmissionsSkeleton,
+} from "@/components/dashboard/DashboardLatestSubmissions";
 import QuickAccess from "@/components/QuickAccess";
 import WelcomePage from "@/components/WelcomePage";
 import { getSession } from "@/lib/auth/session";
@@ -41,8 +41,8 @@ export default async function DashboardPage() {
             </h2>
             <CreditsSummary historyLink />
           </div>
-          <Suspense fallback={<DashboardOverviewSkeleton />}>
-            <DashboardOverview />
+          <Suspense fallback={<DashboardLatestSubmissionsSkeleton />}>
+            <DashboardLatestSubmissions />
           </Suspense>
 
           <QuickAccess />

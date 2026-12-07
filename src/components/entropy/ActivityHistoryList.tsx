@@ -39,7 +39,7 @@ export default function ActivityHistoryList({
           <GiPerspectiveDiceSixFacesRandom />
         </div>
         <h3 className="text-lg font-semibold text-gray-700 mb-2">
-          Submit your first entropy request
+          Request entropy
         </h3>
         <div className="mb-6">
           <span>

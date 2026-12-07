@@ -2,9 +2,12 @@
 
 import FilterBar, { type FilterGroup } from "@/components/ui/FilterBar";
 import { poolKeyLabel } from "@/lib/receipts/pools";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { TbReceipt } from "react-icons/tb";
-import { MODE_FILTERS, STATUS_LABELS } from "./labels";
+import { FaDice } from "react-icons/fa6";
+import { MdArrowForward } from "react-icons/md";
+import { PiReceiptFill } from "react-icons/pi";
+import { MODE_FILTERS, STATUS_LABELS, STATUS_STYLES } from "./labels";
 import ReceiptDetail from "./ReceiptDetail";
 
 type Row = {
@@ -49,12 +52,6 @@ const HEADERS = ["Request ID", "Time", "Pool", "Bytes", "Status"];
 function shortId(id: string): string {
   return `${id.slice(0, 8)}…`;
 }
-
-const STATUS_STYLES: Record<string, string> = {
-  delivered: "bg-emerald-600 text-white",
-  settled: "bg-emerald-600 text-white",
-  failed: "bg-gray-100 text-gray-600",
-};
 
 function RowSkeleton() {
   return (
@@ -170,11 +167,34 @@ export default function ReceiptsBrowser({
       {state === "ready" && rows.length === 0 && (
         <div className="default-radius border border-dashed border-gray-200 bg-gray-50 p-16 text-center text-sm text-gray-500">
           <div className="mb-3 flex items-center justify-center text-6xl text-gray-200">
-            <TbReceipt />
+            <PiReceiptFill />
           </div>
-          {hasFilters
-            ? "No receipts match the selected filters."
-            : "No receipts yet. Every draw you make is listed here with its signed receipt."}
+          {hasFilters && "No receipts match the selected filters."}
+          {!hasFilters && (
+            <>
+              <h3 className="text-lg font-semibold text-gray-700 mb-2">
+                Submit your first entropy request
+              </h3>
+              <div className="mb-6">
+                <span>
+                  Every draw you make will be listed here with its signed receipt.
+                </span>
+              </div>
+
+              <div>
+                <Link
+                  href="/entropy"
+                  className="inline-flex w-fit items-center gap-1.5 default-radius text-sm font-medium text-gray-700 transition-colors"
+                >
+                  <FaDice className="text-xl text-gray-400" />
+                  <span className="brand-link flex flex-row inline-flex items-center gap-1">
+                    {" "}
+                    Get Entropy <MdArrowForward className="text-xs" />
+                  </span>
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       )}
 
