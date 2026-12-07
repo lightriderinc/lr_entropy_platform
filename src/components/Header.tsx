@@ -1,9 +1,8 @@
-import Link from "next/link";
-import Logo from "./Logo";
-import AccountControl from "./AccountControl";
-import MobileMenu from "./MobileMenu";
-import BalanceChip from "./billing/BalanceChip";
 import { getSession } from "@/lib/auth/session";
+import Link from "next/link";
+import AccountControl from "./AccountControl";
+import Logo from "./Logo";
+import MobileMenu from "./MobileMenu";
 
 export default async function Header() {
   const { isAuthenticated } = await getSession();
@@ -17,7 +16,7 @@ export default async function Header() {
       </div>
 
       <div className="flex items-center gap-1 mr-2">
-        {isAuthenticated && <BalanceChip />}
+        {/* {isAuthenticated && <BalanceChip />} */}
         <div className="hidden lg:block">
           <AccountControl dropdown />
         </div>

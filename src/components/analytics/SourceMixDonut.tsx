@@ -1,13 +1,12 @@
 "use client";
 
+import type { MixSlice } from "@/lib/analytics/data";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip, type TooltipContentProps } from "recharts";
-
-export type DonutSlice = { label: string; value: number; color: string };
 
 function SliceTooltip({ active, payload }: TooltipContentProps<number, string>) {
   const p = payload?.[0];
   if (!active || !p) return null;
-  const d = p.payload as DonutSlice;
+  const d = p.payload as MixSlice;
   return (
     <div className="default-radius border border-gray-100 bg-white px-3 py-2 text-xs shadow-sm">
       <div className="flex items-center gap-2 text-gray-700">
@@ -19,12 +18,12 @@ function SliceTooltip({ active, payload }: TooltipContentProps<number, string>) 
   );
 }
 
-/** Donut of counts with the total in the middle and a labelled legend with counts. */
-export default function DonutChart({ data }: { data: DonutSlice[] }) {
+/** Donut of sources by kind, with the total in the middle and a legend with counts. */
+export default function SourceMixDonut({ data }: { data: MixSlice[] }) {
   const total = data.reduce((n, d) => n + d.value, 0);
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row sm:justify-center">
-      <div className="relative h-52 w-52 shrink-0">
+      <div className="relative h-40 w-40 shrink-0">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
             <Pie
@@ -42,11 +41,13 @@ export default function DonutChart({ data }: { data: DonutSlice[] }) {
                 <Cell key={d.label} fill={d.color} />
               ))}
             </Pie>
-            <Tooltip content={(props) => <SliceTooltip {...(props as TooltipContentProps<number, string>)} />} />
+            {/* Above the total overlaid in the hole, which comes later in the DOM. */}
+            <Tooltip wrapperStyle={{ zIndex: 10 }} content={(props) => <SliceTooltip {...(props as TooltipContentProps<number, string>)} />} />
           </PieChart>
         </ResponsiveContainer>
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <span className="text-2xl font-semibold text-gray-800">{total.toLocaleString("en-US")}</span>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="text-xl font-semibold text-gray-800">{total.toLocaleString("en-US")}</span>
+          <span className="text-xs text-gray-500">sources</span>
         </div>
       </div>
       <ul className="space-y-2 text-sm">

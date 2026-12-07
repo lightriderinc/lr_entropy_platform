@@ -1,36 +1,50 @@
 "use client";
 
+import { isOnline } from "@/lib/analytics/status";
 import {
   createEmptyFilters,
   filterSources,
-  type DirectorySource,
+  type CatalogSource,
   type SourceFilterGroup,
   type SourceFilterState,
 } from "@/lib/sources/filters";
-import { useEffect, useState } from "react";
-import { MdGridView, MdViewList } from "react-icons/md";
+import { useCallback, useEffect, useState } from "react";
+import SourceDetailModal from "./detail/SourceDetailModal";
 import SourceFilterBar from "./SourceFilterBar";
 import SourceGrid from "./SourceGrid";
 import SourceList from "./SourceList";
-
-type View = "cards" | "list";
-
-const viewButtonBase =
-  "flex h-8 w-8 items-center justify-center default-radius text-lg transition-colors cursor-pointer";
-const viewButtonOn = "bg-gray-700 text-white";
-const viewButtonOff = "text-gray-500 hover:bg-gray-100";
+import SourceSearch from "./SourceSearch";
+import ViewToggle, { type SourceView } from "./ViewToggle";
 
 // sessionStorage-backed so the view choice survives navigating away and back
 // within the tab without sticking around forever.
 const VIEW_KEY = "lr:sources:view";
 
-function isView(value: string | null): value is View {
-  return value === "cards" || value === "list";
+const isView = (value: string | null): value is SourceView => value === "cards" || value === "list";
+
+/** Keeps ?source=<id> in the address bar in step with the open modal, so it can be shared. */
+function syncSourceParam(id: string | null) {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set("source", id);
+  else url.searchParams.delete("source");
+  window.history.replaceState(window.history.state, "", url);
 }
 
-export default function SourceCatalog({ sources }: { sources: DirectorySource[] }) {
-  const [view, setView] = useState<View>("cards");
+export default function SourceCatalog({
+  sources,
+  now,
+  initialSourceId = null,
+}: {
+  sources: CatalogSource[];
+  now: number;
+  initialSourceId?: string | null;
+}) {
+  const [view, setView] = useState<SourceView>("cards");
   const [filters, setFilters] = useState<SourceFilterState>(createEmptyFilters);
+  const [query, setQuery] = useState("");
+  const [openId, setOpenId] = useState<string | null>(
+    initialSourceId && sources.some((s) => s.id === initialSourceId) ? initialSourceId : null,
+  );
 
   // Restore after mount, not in the initializer, so the server-rendered
   // markup and first client render still match.
@@ -40,87 +54,65 @@ export default function SourceCatalog({ sources }: { sources: DirectorySource[] 
     if (isView(storedView)) setView(storedView);
   }, []);
 
-  function changeView(next: View) {
+  function changeView(next: SourceView) {
     setView(next);
     sessionStorage.setItem(VIEW_KEY, next);
   }
 
-  function handleFilterToggle(group: SourceFilterGroup, value: string) {
+  function toggleFilter(group: SourceFilterGroup, value: string) {
     setFilters((prev) => {
       const values = new Set(prev[group]);
-      if (values.has(value)) {
-        values.delete(value);
-      } else {
-        values.add(value);
-      }
+      if (values.has(value)) values.delete(value);
+      else values.add(value);
       return { ...prev, [group]: values };
     });
   }
 
-  function handleClearFilterGroup(group: SourceFilterGroup) {
-    setFilters((prev) => ({ ...prev, [group]: new Set() }));
-  }
+  const open = useCallback((id: string) => {
+    setOpenId(id);
+    syncSourceParam(id);
+  }, []);
 
-  function handleClearFilters() {
-    setFilters(createEmptyFilters());
-  }
+  const close = useCallback(() => {
+    setOpenId(null);
+    syncSourceParam(null);
+  }, []);
 
-  const filteredSources = filterSources(sources, filters);
-  const availableCount = filteredSources.filter((s) => s.availability === "available").length;
-  const comingSoonCount = filteredSources.length - availableCount;
+  const shown = filterSources(sources, filters, query);
+  const onlineCount = shown.filter((s) => isOnline(s.status)).length;
+  const openSource = openId ? sources.find((s) => s.id === openId) : undefined;
 
   return (
     <>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <span className="text-md text-gray-950">
-          {availableCount} Sources available
+          {shown.length} {shown.length === 1 ? "source" : "sources"}
+          <span className="text-gray-500">, {onlineCount} online</span>
         </span>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <SourceFilterBar
             filters={filters}
-            onToggle={handleFilterToggle}
-            onClearGroup={handleClearFilterGroup}
-            onClearAll={handleClearFilters}
+            onToggle={toggleFilter}
+            onClearGroup={(group) => setFilters((prev) => ({ ...prev, [group]: new Set() }))}
+            onClearAll={() => setFilters(createEmptyFilters())}
           />
-          <div className="flex items-center gap-1 default-radius border border-gray-100 p-1">
-            <button
-              type="button"
-              aria-label="Card view"
-              aria-pressed={view === "cards"}
-              onClick={() => changeView("cards")}
-              className={[
-                viewButtonBase,
-                view === "cards" ? viewButtonOn : viewButtonOff,
-              ].join(" ")}
-            >
-              <MdGridView />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => changeView("list")}
-              className={[
-                viewButtonBase,
-                view === "list" ? viewButtonOn : viewButtonOff,
-              ].join(" ")}
-            >
-              <MdViewList />
-            </button>
-          </div>
+          <SourceSearch value={query} onChange={setQuery} />
+          <ViewToggle view={view} onChange={changeView} />
         </div>
       </div>
-      
-      {filteredSources.length === 0 ? (
+
+      {shown.length === 0 ? (
         <div className="default-radius border border-dashed border-gray-200 bg-gray-50 p-16 text-center text-sm text-gray-500">
-          No sources match the selected filters.
+          No sources match.
         </div>
       ) : view === "list" ? (
-        <SourceList sources={filteredSources} />
+        <SourceList sources={shown} now={now} onOpen={open} />
       ) : (
-        <SourceGrid sources={filteredSources} />
+        <SourceGrid sources={shown} onOpen={open} />
       )}
+
+      {openSource && <SourceDetailModal source={openSource} now={now} onClose={close} />}
     </>
   );
 }

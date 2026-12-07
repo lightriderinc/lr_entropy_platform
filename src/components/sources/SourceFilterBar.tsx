@@ -6,24 +6,34 @@ import type { SourceFilterGroup, SourceFilterState } from "@/lib/sources/filters
 const FILTER_GROUPS: FilterGroup<SourceFilterGroup>[] = [
   {
     key: "tag",
-    label: "Tag",
+    label: "Type",
     options: [
       { value: "QPU", label: "QPU" },
       { value: "QRNG", label: "QRNG" },
       { value: "Hardware RNG", label: "Hardware RNG" },
+      { value: "Beacon", label: "Beacon" },
+    ],
+  },
+  {
+    key: "status",
+    label: "Status",
+    options: [
+      { value: "online", label: "Online" },
+      { value: "offline", label: "Offline or not reporting" },
+      { value: "disabled", label: "Disabled" },
     ],
   },
   {
     key: "access",
     label: "Access",
     options: [
-      { value: "available", label: "Available" },
+      { value: "direct", label: "Selectable on Get Entropy" },
+      { value: "pools_only", label: "Pools only" },
       { value: "coming_soon", label: "Coming soon" },
     ],
   },
 ];
 
-// Faceted filter bar for the sources catalog.
 export default function SourceFilterBar({
   filters,
   onToggle,
@@ -37,7 +47,8 @@ export default function SourceFilterBar({
 }) {
   return (
     <FilterBar
-      label="Filter sources"
+      label="Filter"
+      align="right"
       groups={FILTER_GROUPS}
       filters={filters}
       onToggle={onToggle}

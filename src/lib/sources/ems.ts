@@ -16,6 +16,10 @@ type AdminSourceRow = {
   capabilities?: {
     bytes_produced?: number;
     cloud_jobs?: number;
+    /** Tier pool a backstop source tops up (host hardware RNGs). */
+    backstop_pool?: string;
+    /** Bytes per scored batch, when the collector reports it. */
+    batch_bytes?: number;
     settings?: {
       enabled?: boolean;
       budget_cap_bytes?: number | null;
@@ -41,6 +45,10 @@ export type SourceDetail = {
   cloudJobs: number;
   budgetCapBytes: number | null;
   autoDisabledReason: string | null;
+  /** Tier pool id suffix a backstop source tops up ("highest_quality"), or null. */
+  backstopPool: string | null;
+  /** Bytes per scored batch as reported by EMS; null when not reported. */
+  batchBytes: number | null;
 };
 
 async function fetchAdminSources(): Promise<AdminSourceRow[]> {
@@ -75,6 +83,8 @@ export async function getSourceDetails(): Promise<SourceDetail[]> {
       cloudJobs: count(caps.cloud_jobs),
       budgetCapBytes: settings.budget_cap_bytes ?? null,
       autoDisabledReason: settings.auto_disabled_reason || null,
+      backstopPool: typeof caps.backstop_pool === "string" ? caps.backstop_pool : null,
+      batchBytes: count(caps.batch_bytes) || null,
     };
   });
 }

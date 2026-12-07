@@ -40,7 +40,8 @@ export function sourceKind(sourceType: string, sourceId: string): SourceKind {
   const s = `${sourceType} ${sourceId}`.toLowerCase();
   // "sim_dev_001", "lightrider_qec_sim_001", or a simulated source_type.
   if (/simulat|(^|[\s_])sim(_|$)/.test(s)) return "Simulated";
-  if (/beacon/.test(s)) return "Public beacon";
+  // CURBy publishes its randomness as a beacon, like NIST and Inmetro.
+  if (/beacon|curby/.test(s)) return "Public beacon";
   if (/qpu|iqm|resonance|ibm|rigetti|ionq|cloud_quantum|qec/.test(s)) return "QPU";
   if (/rdseed|jitter|hwrng|trng|hardware/.test(s)) return "Hardware";
   return "QRNG";
