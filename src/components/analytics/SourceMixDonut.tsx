@@ -41,7 +41,8 @@ export default function SourceMixDonut({ data }: { data: MixSlice[] }) {
                 <Cell key={d.label} fill={d.color} />
               ))}
             </Pie>
-            <Tooltip content={(props) => <SliceTooltip {...(props as TooltipContentProps<number, string>)} />} />
+            {/* Above the total overlaid in the hole, which comes later in the DOM. */}
+            <Tooltip wrapperStyle={{ zIndex: 10 }} content={(props) => <SliceTooltip {...(props as TooltipContentProps<number, string>)} />} />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

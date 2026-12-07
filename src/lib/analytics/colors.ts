@@ -14,3 +14,15 @@ export function sourceColors(ids: Iterable<string>): Record<string, string> {
   const sorted = [...new Set(ids)].sort();
   return Object.fromEntries(sorted.map((id, i) => [id, SERIES_COLORS[i] ?? OVERFLOW_COLOR]));
 }
+
+/**
+ * Source mix slice colors: the border color of each kind's tag on the Sources
+ * page (TAG_CLASS in components/sources/SourceStatus.tsx), as hex because SVG
+ * fills can't use Tailwind classes. Change both together.
+ */
+export const KIND_COLORS = {
+  QPU: "#9810fa", // purple-600
+  QRNG: "#155dfc", // blue-600
+  Hardware: "#009966", // emerald-600
+  "Public beacon": "#e17100", // amber-600
+} as const;

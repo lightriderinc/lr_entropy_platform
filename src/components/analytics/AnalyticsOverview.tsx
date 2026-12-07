@@ -82,13 +82,11 @@ export default function AnalyticsOverview({
         label="Quantum-verified pool"
         value={bytes(o.qvPoolBytes)}
         sub="Ready to serve"
-        info={INFO.INFO_POOL}
       />
       <StatCard
         label="Highest-quality pool"
         value={bytes(o.hqPoolBytes)}
         sub="Ready to serve"
-        info={INFO.INFO_POOL}
       />
     </div>
   );

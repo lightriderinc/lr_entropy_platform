@@ -4,6 +4,7 @@ import type { SourceTag } from "@/lib/entropy/modes";
 import type { SourceAccess } from "@/lib/sources/filters";
 
 const TAG_CLASS: Record<SourceTag, string> = {
+  // Keep the border colors in step with KIND_COLORS in lib/analytics/colors.ts (source mix chart).
   QPU: "text-purple-700 border border-purple-600 bg-purple-100",
   QRNG: "text-blue-700 border border-blue-600 bg-blue-50",
   "Hardware RNG": "text-emerald-600 border border-emerald-600 bg-emerald-50",

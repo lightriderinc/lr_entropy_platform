@@ -1,6 +1,6 @@
 import type { BarDatum } from "@/components/dashboard/CategoryBarChart";
 import type { ChartRow, ChartSeries } from "@/components/dashboard/TimeSeriesChart";
-import { SERIES_COLORS, sourceColors } from "@/lib/analytics/colors";
+import { KIND_COLORS, SERIES_COLORS, sourceColors } from "@/lib/analytics/colors";
 import { batchBytesFor, formatBatch, formatScore, idealScore, isLowQuality } from "@/lib/analytics/quality";
 import { averageQuality, groupBySource, producedInWindow, qualityTrail } from "@/lib/analytics/sourceStats";
 import { isOnline, sourceStatus, type SourceStatusKey } from "@/lib/analytics/status";
@@ -65,7 +65,7 @@ function sourceMix(sources: SourceDetail[]): MixSlice[] {
     const k = sourceKind(s.sourceType, s.sourceId);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
-  return KIND_ORDER.map((k, i) => ({ label: k, value: counts.get(k) ?? 0, color: SERIES_COLORS[i] })).filter(
+  return KIND_ORDER.map((k) => ({ label: k, value: counts.get(k) ?? 0, color: KIND_COLORS[k] })).filter(
     (d) => d.value > 0,
   );
 }
