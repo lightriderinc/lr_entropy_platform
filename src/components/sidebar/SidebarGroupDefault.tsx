@@ -37,6 +37,15 @@ export default function SidebarGroupDefault({
             onNavigate={onNavigate}
           />
         )}
+      </SidebarNavGroup>
+
+      <SidebarNavGroup label="Explore">
+        <SidebarNavItem
+          name="Sources"
+          href="/sources"
+          icon={HiMiniSquare3Stack3D}
+          onNavigate={onNavigate}
+        />
         <SidebarNavItem
           name="Analytics"
           href="/analytics"
@@ -46,12 +55,6 @@ export default function SidebarGroupDefault({
       </SidebarNavGroup>
 
       <SidebarNavGroup label="Resources">
-        <SidebarNavItem
-          name="Sources"
-          href="/sources"
-          icon={HiMiniSquare3Stack3D}
-          onNavigate={onNavigate}
-        />
         <SidebarNavItem
           name="Developers"
           href="/developers"

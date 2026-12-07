@@ -87,7 +87,7 @@ export default function SourceCatalog({
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <span className="text-md text-gray-950">
           {shown.length} {shown.length === 1 ? "source" : "sources"}
-          <span className="text-gray-500"> · {onlineCount} online</span>
+          <span className="text-gray-500">, {onlineCount} online</span>
         </span>
 
         <div className="flex flex-wrap items-center gap-3">

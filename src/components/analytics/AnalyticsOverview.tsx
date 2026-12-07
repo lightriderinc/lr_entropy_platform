@@ -1,7 +1,7 @@
 import StatCard from "@/components/StatCard";
 import SourceMixDonut from "@/components/analytics/SourceMixDonut";
-import InfoPopover from "@/components/dashboard/InfoPopover";
 import * as INFO from "@/components/analytics/info";
+import InfoPopover from "@/components/dashboard/InfoPopover";
 import type { Overview } from "@/lib/analytics/data";
 import { formatBytes } from "@/lib/dashboard/format";
 
@@ -31,37 +31,65 @@ function qualityValue(low: string[] | null): { value: string; sub: string } {
 function SourcesOnlineCard({ overview: o }: { overview: Overview }) {
   const label = "Sources online";
   return (
-    <div className={`default-radius relative flex flex-col gap-4 overflow-hidden bg-gray-50 p-4 ${FEATURE}`}>
+    <div
+      className={`default-radius relative flex flex-col gap-4 overflow-hidden bg-gray-50 p-4 ${FEATURE}`}
+    >
       <div>
         <span className="mb-2 flex items-center gap-1 text-md font-semibold text-gray-300">
           {label}
           <InfoPopover title={label}>{INFO.INFO_ONLINE}</InfoPopover>
         </span>
+
         <span className="block text-2xl font-semibold text-gray-800">
           {o.total === null ? "-" : `${o.online} of ${o.total}`}
         </span>
-        <span className="mt-1 block text-sm text-gray-500">{onlineSub(o)}</span>
+        {/* <span className="mt-1 block text-sm text-gray-500">{onlineSub(o)}</span> */}
+        {o.mix.length > 0 && (
+          <div className="flex flex-1 flex-col justify-center mt-3">
+            {/* <span className="mb-2 text-sm font-medium text-gray-500">
+              Source mix
+            </span> */}
+            <SourceMixDonut data={o.mix} />
+          </div>
+        )}
       </div>
-      {o.mix.length > 0 && (
-        <div className="flex flex-1 flex-col justify-center">
-          <span className="mb-2 text-sm font-medium text-gray-500">Source mix</span>
-          <SourceMixDonut data={o.mix} />
-        </div>
-      )}
     </div>
   );
 }
 
 /** Headline figures: source status, quality check, signing and pool levels. */
-export default function AnalyticsOverview({ overview: o }: { overview: Overview }) {
+export default function AnalyticsOverview({
+  overview: o,
+}: {
+  overview: Overview;
+}) {
   const quality = qualityValue(o.lowQuality);
   return (
     <div className={GRID}>
       <SourcesOnlineCard overview={o} />
-      <StatCard label="Quality check" value={quality.value} sub={quality.sub} info={INFO.INFO_QUALITY_CHECK} />
-      <StatCard label="Quantum-verified pool" value={bytes(o.qvPoolBytes)} sub="Ready to serve" info={INFO.INFO_POOL} />
-      <StatCard label="Highest-quality pool" value={bytes(o.hqPoolBytes)} sub="Ready to serve" info={INFO.INFO_POOL} />
-      <StatCard label="Receipt signing" value={o.signingAlg ?? "-"} info={INFO.INFO_SIGNING} />
+      <StatCard
+        label="Quality check"
+        value={quality.value}
+        sub={quality.sub}
+        info={INFO.INFO_QUALITY_CHECK}
+      />{" "}
+      <StatCard
+        label="Receipt signing"
+        value={o.signingAlg ?? "-"}
+        info={INFO.INFO_SIGNING}
+      />
+      <StatCard
+        label="Quantum-verified pool"
+        value={bytes(o.qvPoolBytes)}
+        sub="Ready to serve"
+        info={INFO.INFO_POOL}
+      />
+      <StatCard
+        label="Highest-quality pool"
+        value={bytes(o.hqPoolBytes)}
+        sub="Ready to serve"
+        info={INFO.INFO_POOL}
+      />
     </div>
   );
 }
@@ -69,7 +97,9 @@ export default function AnalyticsOverview({ overview: o }: { overview: Overview 
 export function AnalyticsOverviewSkeleton() {
   return (
     <div className={GRID}>
-      <div className={`default-radius h-60 animate-pulse bg-gray-50 lg:h-auto ${FEATURE}`} />
+      <div
+        className={`default-radius h-60 animate-pulse bg-gray-50 lg:h-auto ${FEATURE}`}
+      />
       {Array.from({ length: 4 }, (_, i) => (
         <div key={i} className="default-radius h-28 animate-pulse bg-gray-50" />
       ))}
