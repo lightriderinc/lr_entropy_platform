@@ -42,8 +42,8 @@ export const getLiveSources = () => orNull<SourceDetail[]>("sources", cachedSour
 export const getLivePools = () => orNull<PoolInventory[]>("pools", cachedPools);
 export const getSigningAlg = () => orNull<string>("signing algorithm", cachedSigningAlg);
 
-/** One SourceSnapshot row, made cache-safe (ms timestamp; no BigInt). */
-export type QualityPoint = { t: number; sourceId: string; quality: number; active: boolean };
+/** One SourceSnapshot row, made cache-safe (ms timestamp; no BigInt). `bytes` is cumulative. */
+export type QualityPoint = { t: number; sourceId: string; quality: number; active: boolean; bytes: number };
 /** One PoolSnapshot row, made cache-safe. */
 export type PoolPoint = { t: number; poolId: string; bytes: number };
 
@@ -51,7 +51,7 @@ const cachedQualityHistory = unstable_cache(
   async (): Promise<QualityPoint[]> => {
     const rows = await db.sourceSnapshot.findMany({
       where: { takenAt: { gte: new Date(Date.now() - HISTORY_MS) } },
-      select: { takenAt: true, sourceId: true, qualityScore: true, status: true, enabled: true },
+      select: { takenAt: true, sourceId: true, qualityScore: true, status: true, enabled: true, bytesProduced: true },
       orderBy: { takenAt: "asc" },
     });
     return rows.map((r) => ({
@@ -59,9 +59,10 @@ const cachedQualityHistory = unstable_cache(
       sourceId: r.sourceId,
       quality: r.qualityScore,
       active: r.status === "online" && r.enabled,
+      bytes: Number(r.bytesProduced),
     }));
   },
-  ["dashboard:quality-history"],
+  ["dashboard:source-history"],
   { revalidate: REVALIDATE_S },
 );
 

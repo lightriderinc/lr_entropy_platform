@@ -1,29 +1,21 @@
 import SourceCatalog from "@/components/sources/SourceCatalog";
-import { getSourceDirectory } from "@/lib/sources/directory";
+import { getSourceCatalog } from "@/lib/sources/catalog";
 
 export const metadata = {
   title: "Sources | Light Rider Entropy",
 };
 
-export default async function SourcesPage() {
-  const sources = await getSourceDirectory();
+export default async function SourcesPage({ searchParams }: { searchParams: Promise<{ source?: string }> }) {
+  const [{ sources, now }, { source }] = await Promise.all([getSourceCatalog(), searchParams]);
 
   return (
     <div>
       <div className="mb-12">
-        <h1 className="text-2xl font-semibold text-gray-700">
-          Entropy Sources
-        </h1>
-        <p className="text-sm text-gray-500">
-          Verified quantum and classical entropy sources.
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-700">Entropy Sources</h1>
+        <p className="text-sm text-gray-500">Quantum and classical entropy sources, with live status.</p>
       </div>
-{/* 
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4 mb-8">
-        <StatCard label="Extraction method" value="SHAKE-256" sub="HMAC-DRBG-SHA-512" small icon={<TbDatabaseExport />} />
-      </div> */}
 
-      <SourceCatalog sources={sources} />
+      <SourceCatalog sources={sources} now={now} initialSourceId={typeof source === "string" ? source : null} />
     </div>
   );
 }

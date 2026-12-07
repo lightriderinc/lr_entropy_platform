@@ -5,6 +5,7 @@ import {
   Legend,
   Line,
   LineChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -49,17 +50,25 @@ function ChartTooltip({ active, payload, label, unit }: TooltipContentProps<numb
   );
 }
 
+/** A dashed horizontal guide, e.g. the score perfectly random data would get. */
+export type ChartReference = { value: number; label: string };
+
 export default function TimeSeriesChart({
   rows,
   series,
   unit,
+  reference,
+  height = "h-72",
 }: {
   rows: ChartRow[];
   series: ChartSeries[];
   unit: Unit;
+  reference?: ChartReference;
+  /** Tailwind height class. */
+  height?: string;
 }) {
   return (
-    <div className="h-72 w-full">
+    <div className={`${height} w-full`}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={rows} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
@@ -75,7 +84,11 @@ export default function TimeSeriesChart({
             minTickGap={40}
           />
           <YAxis
-            domain={unit === "quality" ? [(min: number) => Math.max(0, Math.floor((min - 5) / 10) * 10), 100] : [0, "auto"]}
+            domain={
+              unit === "quality"
+                ? [(min: number) => Math.max(0, Math.floor((Math.min(min, reference?.value ?? 100) - 5) / 10) * 10), 100]
+                : [0, "auto"]
+            }
             tickFormatter={(v: number) => (unit === "bytes" ? formatBytes(v) : String(v))}
             stroke={AXIS}
             tick={{ fill: TICK, fontSize: 12 }}
@@ -92,6 +105,14 @@ export default function TimeSeriesChart({
               iconType="circle"
               iconSize={8}
               formatter={(value: string) => <span className="text-xs text-gray-600">{value}</span>}
+            />
+          )}
+          {reference && (
+            <ReferenceLine
+              y={reference.value}
+              stroke="#8a8a8a"
+              strokeDasharray="4 4"
+              label={{ value: reference.label, position: "insideTopRight", fill: TICK, fontSize: 11 }}
             />
           )}
           {series.map((s) => (

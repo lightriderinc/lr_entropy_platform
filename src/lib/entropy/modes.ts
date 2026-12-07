@@ -285,8 +285,8 @@ const SOURCE_NAMES: Record<string, string> = {
   inmetro_beacon_001: "Inmetro Beacon",
   rdseed_local_001: "RDSEED (host kernel RNG)",
   jitter_local_001: "CPU jitter RNG",
-  hwrng_qv_001: "Host hardware RNG",
-  hwrng_hq_001: "Host hardware RNG",
+  hwrng_qv_001: "Host hardware RNG (QV)",
+  hwrng_hq_001: "Host hardware RNG (HQ)",
   ql_lab_001: "Quantum Light (lab stand-in)",
   sim_dev_001: "Simulator",
 };

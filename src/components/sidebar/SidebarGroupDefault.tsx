@@ -39,7 +39,7 @@ export default function SidebarGroupDefault({
         )}
         <SidebarNavItem
           name="Analytics"
-          href="#"
+          href="/analytics"
           icon={FaChartPie}
           onNavigate={onNavigate}
         />

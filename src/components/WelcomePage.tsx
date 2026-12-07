@@ -2,6 +2,7 @@ import { handleSignIn } from "@/app/actions/auth";
 import SignIn from "@/app/sign-in";
 import { FaFileCode } from "react-icons/fa";
 import { HiMiniSquare3Stack3D } from "react-icons/hi2";
+import { SiHuggingface } from "react-icons/si";
 import WelcomePageCard from "./WelcomePageCard";
 import WelcomeDriftAnimation from "./ui/WelcomeDrift/WelcomeDriftAnimation";
 
@@ -56,19 +57,30 @@ export default function WelcomePage() {
               <h2 className="mb-4 font-semibold text-gray-600">
                 Getting started
               </h2>
-              <div className="flex flex-row gap-3">
-                <WelcomePageCard
-                  href="/sources"
-                  title="Explore available sources"
-                  icon={HiMiniSquare3Stack3D}
-                  description="Sources and pools available for entropy extraction."
-                />
-                <WelcomePageCard
-                  href="/developers"
-                  title="SDK documentation"
-                  icon={FaFileCode}
-                  description="Request entropy for your development workflow."
-                />
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-row gap-3">
+                  <WelcomePageCard
+                    href="/sources"
+                    title="Explore available sources"
+                    icon={HiMiniSquare3Stack3D}
+                    description="Sources and pools available for entropy extraction."
+                  />
+                  <WelcomePageCard
+                    href="/developers"
+                    title="SDK documentation"
+                    icon={FaFileCode}
+                    description="Request entropy for your development workflow."
+                  />
+                </div>
+                <div className="flex flex-row w-full gap-3">
+                  <WelcomePageCard
+                    href="https://huggingface.co/collections/LightRiderInc/quantum-entropy"
+                    title="Explore synthetic datasets"
+                    icon={SiHuggingface}
+                    external
+                    description="Synthetic datasets created from trusted entropy."
+                  />
+                </div>
               </div>
             </div>
           </div>
