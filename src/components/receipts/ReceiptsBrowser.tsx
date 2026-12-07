@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FaDice } from "react-icons/fa6";
 import { MdArrowForward } from "react-icons/md";
 import { PiReceiptFill } from "react-icons/pi";
-import { MODE_FILTERS, STATUS_LABELS } from "./labels";
+import { MODE_FILTERS, STATUS_LABELS, STATUS_STYLES } from "./labels";
 import ReceiptDetail from "./ReceiptDetail";
 
 type Row = {
@@ -52,12 +52,6 @@ const HEADERS = ["Request ID", "Time", "Pool", "Bytes", "Status"];
 function shortId(id: string): string {
   return `${id.slice(0, 8)}…`;
 }
-
-const STATUS_STYLES: Record<string, string> = {
-  delivered: "bg-emerald-600 text-white",
-  settled: "bg-emerald-600 text-white",
-  failed: "bg-gray-100 text-gray-600",
-};
 
 function RowSkeleton() {
   return (

@@ -164,8 +164,9 @@ export type ReceiptRow = {
 
 export async function listReceipts(
   userSub: string,
-  opts: { cursor?: string | null; modes?: string[]; pools?: string[] },
+  opts: { cursor?: string | null; modes?: string[]; pools?: string[]; limit?: number },
 ): Promise<{ rows: ReceiptRow[]; nextCursor: string | null }> {
+  const pageSize = Math.min(Math.max(1, opts.limit ?? RECEIPTS_PAGE_SIZE), RECEIPTS_PAGE_SIZE);
   const where: Prisma.DrawWhereInput = {
     logtoUserId: userSub,
     status: { in: LISTED_STATUSES },
@@ -182,11 +183,11 @@ export async function listReceipts(
   const draws = await db.draw.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { drawId: "desc" }],
-    take: RECEIPTS_PAGE_SIZE + 1,
+    take: pageSize + 1,
     ...(cursorOk ? { cursor: { drawId: opts.cursor! }, skip: 1 } : {}),
     include: { receipt: { select: { requestId: true, policy: true, poolId: true, contributingSources: true } } },
   });
-  const page = draws.slice(0, RECEIPTS_PAGE_SIZE);
+  const page = draws.slice(0, pageSize);
   return {
     rows: page.map((d) => ({
       drawId: d.drawId,
@@ -200,7 +201,7 @@ export async function listReceipts(
       pool: d.receipt ? receiptPoolKey(d.receipt.policy, d.receipt.poolId, d.receipt.contributingSources) : null,
       contributingSources: d.receipt?.contributingSources ?? [],
     })),
-    nextCursor: draws.length > RECEIPTS_PAGE_SIZE ? page[page.length - 1].drawId : null,
+    nextCursor: draws.length > pageSize ? page[page.length - 1].drawId : null,
   };
 }
 

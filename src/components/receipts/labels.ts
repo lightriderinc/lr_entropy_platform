@@ -18,3 +18,10 @@ export const STATUS_LABELS: Record<string, string> = {
   settled: "Settled",
   failed: "Refunded",
 };
+
+/** Status badge colours. */
+export const STATUS_STYLES: Record<string, string> = {
+  delivered: "bg-emerald-600 text-white",
+  settled: "bg-emerald-600 text-white",
+  failed: "bg-gray-100 text-gray-600",
+};
