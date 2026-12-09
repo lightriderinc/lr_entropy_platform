@@ -2,7 +2,14 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { parseReceiptLossless, stringifyLossless, verifyReceipt } from "@/lib/receipts/canonical";
 import { getReceiptPublicKey } from "@/lib/receipts/publicKey";
-import { MULTI_SOURCE_POLICIES, parsePoolKey, receiptPoolKey, SINGLE_SOURCE_POLICY } from "@/lib/receipts/pools";
+import {
+  isPresetPoolKey,
+  MULTI_SOURCE_POLICIES,
+  parsePoolKey,
+  receiptPoolKey,
+  SINGLE_SOURCE_POLICY,
+  sourceRingPoolId,
+} from "@/lib/receipts/pools";
 
 // Server-only. Draws and their signed receipts in the entropy schema.
 //
@@ -209,11 +216,18 @@ export async function listReceipts(
 function poolKeyWhere(key: string): Prisma.ReceiptWhereInput {
   const k = parsePoolKey(key);
   if (k.kind === "multi") return { policy: { in: MULTI_SOURCE_POLICIES } };
-  if (k.kind === "source") return { policy: SINGLE_SOURCE_POLICY, contributingSources: { has: k.sourceId } };
+  if (k.kind === "source") {
+    return {
+      OR: [
+        { policy: SINGLE_SOURCE_POLICY, contributingSources: { has: k.sourceId } },
+        { poolId: sourceRingPoolId(k.sourceId), policy: { notIn: MULTI_SOURCE_POLICIES } },
+      ],
+    };
+  }
   return { poolId: k.poolId, policy: { notIn: [...MULTI_SOURCE_POLICIES, SINGLE_SOURCE_POLICY] } };
 }
 
-/** Pool keys this user has receipts under, for the filter: preset pools, then custom ones. */
+/** Pool keys this user has receipts under, for the filter: preset pools, then custom and single-source ones. */
 export async function listReceiptPools(userSub: string): Promise<string[]> {
   const rows = await db.receipt.findMany({
     where: { logtoUserId: userSub },
@@ -221,7 +235,7 @@ export async function listReceiptPools(userSub: string): Promise<string[]> {
     select: { policy: true, poolId: true, contributingSources: true },
   });
   const keys = new Set(rows.map((r) => receiptPoolKey(r.policy, r.poolId, r.contributingSources)));
-  return [...keys].sort((a, b) => Number(a.startsWith("custom:")) - Number(b.startsWith("custom:")) || a.localeCompare(b));
+  return [...keys].sort((a, b) => Number(isPresetPoolKey(b)) - Number(isPresetPoolKey(a)) || a.localeCompare(b));
 }
 
 /** One of this user's receipts, or null (also for someone else's). */
