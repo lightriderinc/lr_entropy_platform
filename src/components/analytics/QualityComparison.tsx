@@ -15,17 +15,28 @@ import {
 } from "@/lib/analytics/quality";
 import { useState } from "react";
 
+/** A score at the chosen batch size; sources without a known batch size keep their own score. */
+function atTarget(score: number, batchBytes: number | null, target: number): number {
+  return batchBytes === null ? score : scoreAtBatchSize(score, batchBytes, target);
+}
+
 function dots(series: QualitySeries[], target: number): DotDatum[] {
-  return series.map((s) => ({
-    id: s.id,
-    label: s.name,
-    color: s.color,
-    value: scoreAtBatchSize(s.score, s.batchBytes, target),
-    detail: [
-      `${formatScore(scoreAtBatchSize(s.score, s.batchBytes, target))} at ${formatBatch(target)}`,
-      `Measured ${formatScore(s.score)} on its ${formatBatch(s.batchBytes)} batches${s.isAverage ? " (24 h avg)" : ""}`,
-    ],
-  }));
+  return series.map((s) => {
+    const avg = s.isAverage ? " (24 h avg)" : "";
+    return {
+      id: s.id,
+      label: s.name,
+      color: s.color,
+      value: atTarget(s.score, s.batchBytes, target),
+      detail:
+        s.batchBytes === null
+          ? [`Measured ${formatScore(s.score)}${avg}`]
+          : [
+              `${formatScore(scoreAtBatchSize(s.score, s.batchBytes, target))} at ${formatBatch(target)}`,
+              `Measured ${formatScore(s.score)} on its ${formatBatch(s.batchBytes)} batches${avg}`,
+            ],
+    };
+  });
 }
 
 function trendRows(series: QualitySeries[], target: number): ChartRow[] {
@@ -37,7 +48,7 @@ function trendRows(series: QualitySeries[], target: number): ChartRow[] {
         row = { t: p.t } as ChartRow;
         byT.set(p.t, row);
       }
-      row[s.id] = scoreAtBatchSize(p.q, s.batchBytes, target);
+      row[s.id] = atTarget(p.q, s.batchBytes, target);
     }
   }
   return [...byT.values()].sort((a, b) => a.t - b.t);
@@ -46,12 +57,10 @@ function trendRows(series: QualitySeries[], target: number): ChartRow[] {
 /** Quality section: a batch-size picker driving the comparison and the 24 h trend. */
 export default function QualityComparison({
   series,
-  unknownBatch,
   compareInfo,
   trendInfo,
 }: {
   series: QualitySeries[];
-  unknownBatch: string[];
   compareInfo: React.ReactNode;
   trendInfo: React.ReactNode;
 }) {
@@ -60,7 +69,6 @@ export default function QualityComparison({
   const idealLabel = `Random data ${formatScore(ideal)}`;
   const withHistory = series.filter((s) => s.points.length > 0);
   const rows = trendRows(withHistory, target);
-  const footnote = unknownBatch.length ? `Not shown (batch size not reported): ${unknownBatch.join(", ")}` : undefined;
 
   return (
     <section>
@@ -73,7 +81,6 @@ export default function QualityComparison({
           title="Source quality"
           range={`At ${formatBatch(target)} batches`}
           info={compareInfo}
-          footnote={footnote}
         >
           {series.length ? <QualityDotPlot data={dots(series, target)} ideal={ideal} idealLabel={idealLabel} /> : <NoData />}
         </ChartCard>

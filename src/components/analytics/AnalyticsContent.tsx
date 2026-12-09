@@ -16,7 +16,6 @@ export default async function AnalyticsContent() {
       </div>
       <QualityComparison
         series={data.quality}
-        unknownBatch={data.unknownBatch}
         compareInfo={INFO.INFO_COMPARE}
         trendInfo={INFO.INFO_TREND}
       />

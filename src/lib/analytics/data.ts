@@ -43,7 +43,8 @@ export type QualitySeries = {
   id: string;
   name: string;
   color: string;
-  batchBytes: number;
+  /** Bytes per scored batch; null when unknown (plotted at its own score at every batch size). */
+  batchBytes: number | null;
   score: number;
   isAverage: boolean;
   points: { t: number; q: number }[];
@@ -123,7 +124,6 @@ export async function loadAnalytics() {
   }));
 
   const quality: QualitySeries[] = [];
-  const unknownBatch: string[] = [];
   const lowQuality: string[] = [];
   const attention: AttentionItem[] = [];
 
@@ -131,26 +131,23 @@ export async function loadAnalytics() {
     const id = r.d.sourceId;
     const score = r.quality24h ?? r.quality;
     if (isOnline(r.status) && score !== null) {
-      if (r.batchBytes === null) {
-        unknownBatch.push(r.name);
-      } else {
-        quality.push({
+      quality.push({
+        id,
+        name: r.name,
+        color: colors[id],
+        batchBytes: r.batchBytes,
+        score,
+        isAverage: r.quality24h !== null,
+        points: r.history,
+      });
+      // The low-quality check needs a batch size to compare against.
+      if (r.batchBytes !== null && isLowQuality(score, r.batchBytes)) {
+        lowQuality.push(r.name);
+        attention.push({
           id,
           name: r.name,
-          color: colors[id],
-          batchBytes: r.batchBytes,
-          score,
-          isAverage: r.quality24h !== null,
-          points: r.history,
+          issue: `Averaging ${formatScore(score)}, where random data scores ${formatScore(idealScore(r.batchBytes))} at its ${formatBatch(r.batchBytes)} batch size`,
         });
-        if (isLowQuality(score, r.batchBytes)) {
-          lowQuality.push(r.name);
-          attention.push({
-            id,
-            name: r.name,
-            issue: `Averaging ${formatScore(score)}, where random data scores ${formatScore(idealScore(r.batchBytes))} at its ${formatBatch(r.batchBytes)} batch size`,
-          });
-        }
       }
     }
     if (r.status === "not_reporting") {
@@ -193,7 +190,6 @@ export async function loadAnalytics() {
     overview,
     attention,
     quality,
-    unknownBatch: unknownBatch.sort(),
     hasHistory: (qualityHistory?.length ?? 0) > 0 || (receiptQuality?.length ?? 0) > 0,
     pools: poolChart(poolHistory ?? []),
     produced,
