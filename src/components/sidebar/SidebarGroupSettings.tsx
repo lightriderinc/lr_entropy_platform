@@ -1,6 +1,7 @@
 import { handleSignIn } from "@/app/actions/auth";
 import { BiSolidCoin } from "react-icons/bi";
-import { MdAccountCircle, MdHistory, MdKey } from "react-icons/md";
+import { MdAccountCircle, MdHistory } from "react-icons/md";
+import { RiLockPasswordFill } from "react-icons/ri";
 import SidebarNavGroup from "./SidebarNavGroup";
 import SidebarNavItem from "./SidebarNavItem";
 
@@ -26,9 +27,9 @@ export default function SidebarGroupSettings({
               onNavigate={onNavigate}
             />
             <SidebarNavItem
-              name="API key"
+              name="API Keys"
               href="/settings/api-keys"
-              icon={MdKey}
+              icon={RiLockPasswordFill}
               onNavigate={onNavigate}
             />
           </>
