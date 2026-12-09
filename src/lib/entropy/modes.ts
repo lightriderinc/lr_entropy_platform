@@ -149,16 +149,16 @@ export const SITE_SOURCES: SiteSource[] = [
     kind: "Superconducting quantum processor",
     tier: "highest_quality",
   },
-  // --- Coming soon -----------------------------------------------------------
-
   {
     id: "ionq_forte_001",
+    alias: "ionq",
     name: "IonQ Forte",
     tag: "QPU",
     kind: "Trapped ion quantum processor",
-    tier: "highest_quality",
-    comingSoon: true,
+    tier: "quantum_verified",
   },
+  // --- Coming soon -----------------------------------------------------------
+
   {
     id: "rdseed_local_001",
     name: "RDSEED",
@@ -191,6 +191,7 @@ const SOURCE_ICONS: Record<string, IconType> = {
   lightrider_qec_001: FaWaveSquare,
   qispace_kds_001: MdGrain,
   rigetti_cepheus_001: CgMenuGridR,
+  ionq_forte_001: MdDeveloperBoard,
   rdseed_local_001: MdMemory,
 };
 
@@ -278,6 +279,7 @@ const SOURCE_NAMES: Record<string, string> = {
   lightrider_qec_001: "Light Rider QEC (IQM)",
   iqm_resonance_001: "IQM Resonance",
   rigetti_cepheus_001: "Rigetti Cepheus-1-108Q",
+  ionq_forte_001: "IonQ Forte",
   cisco_qrng_001: "Cisco Outshift QRNG",
   curby_q_jila_001: "CURBy-Q beacon",
   curby_rng_jila_001: "CURBy-RNG beacon",
