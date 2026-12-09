@@ -1,6 +1,6 @@
 import { handleSignIn } from "@/app/actions/auth";
 import { BiSolidCoin } from "react-icons/bi";
-import { MdAccountCircle, MdHistory } from "react-icons/md";
+import { MdAccountCircle, MdGroupAdd, MdHistory } from "react-icons/md";
 import { RiLockPasswordFill } from "react-icons/ri";
 import SidebarNavGroup from "./SidebarNavGroup";
 import SidebarNavItem from "./SidebarNavItem";
@@ -59,6 +59,13 @@ export default function SidebarGroupSettings({
             name="Payment & History"
             href="/settings/payment-and-history"
             icon={MdHistory}
+            onNavigate={onNavigate}
+          />
+          <SidebarNavItem
+            name="Rewards"
+            external
+            href="https://cloud.lightriderinc.com/settings/rewards"
+            icon={MdGroupAdd}
             onNavigate={onNavigate}
           />
         </SidebarNavGroup>
