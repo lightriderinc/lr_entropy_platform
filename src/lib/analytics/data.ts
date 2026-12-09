@@ -4,7 +4,7 @@ import { KIND_COLORS, SERIES_COLORS, sourceColors } from "@/lib/analytics/colors
 import { batchBytesFor, formatBatch, formatScore, idealScore, isLowQuality } from "@/lib/analytics/quality";
 import { averageQuality, groupBySource, producedInWindow, qualityTrail } from "@/lib/analytics/sourceStats";
 import { isOnline, sourceStatus, type SourceStatusKey } from "@/lib/analytics/status";
-import { loadDashboard, type PoolPoint, type QualityPoint } from "@/lib/dashboard/data";
+import { loadDashboard, type PoolPoint, type QualityPoint, type ReceiptQualityPoint } from "@/lib/dashboard/data";
 import { formatRelative, sourceKind, type SourceKind } from "@/lib/dashboard/format";
 import { POOL_OPTIONS, sourceDisplayName } from "@/lib/entropy/modes";
 import type { SourceDetail } from "@/lib/sources/ems";
@@ -12,14 +12,27 @@ import type { SourceDetail } from "@/lib/sources/ems";
 // Server-only. Everything the Analytics page (and the Dashboard overview)
 // shows, derived from the cached reads in lib/dashboard/data.ts.
 
-/** A source's state and 24 h figures, shared with the Sources page. */
-export function summarizeSource(d: SourceDetail, points: QualityPoint[], now: number) {
+/**
+ * A source's state and 24 h figures, shared with the Sources page.
+ * `asOf` is when `d` was fetched from EMS: its heartbeat is judged at that
+ * moment, so a cached copy never turns online sources into "not reporting".
+ * 24 h quality comes from our snapshots, or from this site's receipts when
+ * the source has no scored snapshots.
+ */
+export function summarizeSource(
+  d: SourceDetail,
+  points: QualityPoint[],
+  asOf: number,
+  receiptPoints: ReceiptQualityPoint[] = [],
+) {
+  const scoredSnapshots = points.some((p) => p.quality > 0);
+  const qualityPoints = scoredSnapshots ? points : receiptPoints;
   return {
-    status: sourceStatus(d, now) as SourceStatusKey,
+    status: sourceStatus(d, asOf) as SourceStatusKey,
     quality: d.qualityScore > 0 ? d.qualityScore : null,
-    quality24h: averageQuality(points),
+    quality24h: averageQuality(qualityPoints),
     batchBytes: batchBytesFor(d.sourceId, d.batchBytes),
-    history: qualityTrail(points),
+    history: qualityTrail(qualityPoints),
     produced24h: producedInWindow(points),
     pausedReason: d.enabled ? null : d.autoDisabledReason,
   };
@@ -30,7 +43,8 @@ export type QualitySeries = {
   id: string;
   name: string;
   color: string;
-  batchBytes: number;
+  /** Bytes per scored batch; null when unknown (plotted at its own score at every batch size). */
+  batchBytes: number | null;
   score: number;
   isAverage: boolean;
   points: { t: number; q: number }[];
@@ -97,18 +111,19 @@ function poolChart(history: PoolPoint[]): { rows: ChartRow[]; series: ChartSerie
 }
 
 export async function loadAnalytics() {
-  const { sources, pools, signingAlg, qualityHistory, poolHistory, now } = await loadDashboard();
+  const { sources, pools, signingAlg, qualityHistory, poolHistory, receiptQuality, now, sourcesAt } =
+    await loadDashboard();
   const history = groupBySource(qualityHistory ?? []);
+  const receiptHistory = groupBySource(receiptQuality ?? []);
   const colors = sourceColors((sources ?? []).map((s) => s.sourceId));
 
   const rows = (sources ?? []).map((d) => ({
     d,
     name: sourceDisplayName(d.sourceId),
-    ...summarizeSource(d, history.get(d.sourceId) ?? [], now),
+    ...summarizeSource(d, history.get(d.sourceId) ?? [], sourcesAt ?? now, receiptHistory.get(d.sourceId) ?? []),
   }));
 
   const quality: QualitySeries[] = [];
-  const unknownBatch: string[] = [];
   const lowQuality: string[] = [];
   const attention: AttentionItem[] = [];
 
@@ -116,26 +131,23 @@ export async function loadAnalytics() {
     const id = r.d.sourceId;
     const score = r.quality24h ?? r.quality;
     if (isOnline(r.status) && score !== null) {
-      if (r.batchBytes === null) {
-        unknownBatch.push(r.name);
-      } else {
-        quality.push({
+      quality.push({
+        id,
+        name: r.name,
+        color: colors[id],
+        batchBytes: r.batchBytes,
+        score,
+        isAverage: r.quality24h !== null,
+        points: r.history,
+      });
+      // The low-quality check needs a batch size to compare against.
+      if (r.batchBytes !== null && isLowQuality(score, r.batchBytes)) {
+        lowQuality.push(r.name);
+        attention.push({
           id,
           name: r.name,
-          color: colors[id],
-          batchBytes: r.batchBytes,
-          score,
-          isAverage: r.quality24h !== null,
-          points: r.history,
+          issue: `Averaging ${formatScore(score)}, where random data scores ${formatScore(idealScore(r.batchBytes))} at its ${formatBatch(r.batchBytes)} batch size`,
         });
-        if (isLowQuality(score, r.batchBytes)) {
-          lowQuality.push(r.name);
-          attention.push({
-            id,
-            name: r.name,
-            issue: `Averaging ${formatScore(score)}, where random data scores ${formatScore(idealScore(r.batchBytes))} at its ${formatBatch(r.batchBytes)} batch size`,
-          });
-        }
       }
     }
     if (r.status === "not_reporting") {
@@ -178,8 +190,7 @@ export async function loadAnalytics() {
     overview,
     attention,
     quality,
-    unknownBatch: unknownBatch.sort(),
-    hasHistory: (qualityHistory?.length ?? 0) > 0,
+    hasHistory: (qualityHistory?.length ?? 0) > 0 || (receiptQuality?.length ?? 0) > 0,
     pools: poolChart(poolHistory ?? []),
     produced,
   };

@@ -3,8 +3,11 @@
 // app's own /api routes (a server-side fetch to the app's own URL breaks on
 // protected preview deployments).
 
-const EMS_ADMIN = process.env.EMS_ADMIN_URL ?? "http://93.127.215.63:5001";
-const ADMIN_TIMEOUT_MS = 5_000;
+import { baseUrl, getJsonWithRetry } from "./http";
+
+// Production: https://ems.lightriderinc.com (its nginx routes /api/v1 to EMS
+// admin). The fallback is the EMS host's admin port directly.
+const EMS_ADMIN = baseUrl(process.env.EMS_ADMIN_URL, "http://93.127.215.63:5001");
 
 /** One row of GET /api/v1/sources, as EMS admin sends it (only the fields used here). */
 type AdminSourceRow = {
@@ -51,13 +54,11 @@ export type SourceDetail = {
   batchBytes: number | null;
 };
 
+/** GET /api/v1/sources (unauthenticated on EMS admin), with a timeout and one retry. */
 async function fetchAdminSources(): Promise<AdminSourceRow[]> {
-  const res = await fetch(`${EMS_ADMIN}/api/v1/sources`, {
-    cache: "no-store",
-    signal: AbortSignal.timeout(ADMIN_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`EMS returned ${res.status}`);
-  return (await res.json()) as AdminSourceRow[];
+  const rows = await getJsonWithRetry<AdminSourceRow[]>(`${EMS_ADMIN}/api/v1/sources`);
+  if (!Array.isArray(rows)) throw new Error("EMS /api/v1/sources did not return a list");
+  return rows;
 }
 
 /** Coerce an optional JSON number to a finite, non-negative integer. */

@@ -25,12 +25,17 @@ export default function ChartCard({
         </span>
         {range && <span className="text-sm font-normal text-gray-400">{range}</span>}
       </h3>
-      <div className="flex-1">{children}</div>
+      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       {footnote && <p className="mt-3 text-xs text-gray-500">{footnote}</p>}
     </section>
   );
 }
 
+/** Empty state: fills the card body at a chart's height, so an empty card never collapses or skews its row. */
 export function NoData({ children = "No data yet" }: { children?: React.ReactNode }) {
-  return <p className="py-10 text-center text-sm text-gray-400">{children}</p>;
+  return (
+    <div className="flex min-h-72 flex-1 items-center justify-center">
+      <p className="text-center text-sm text-gray-400">{children}</p>
+    </div>
+  );
 }
