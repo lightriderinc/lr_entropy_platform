@@ -1,13 +1,16 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { db } from "@/lib/db";
+import {
+  pruneSnapshots,
+  SNAPSHOT_RETENTION_MS,
+  writePoolSnapshot,
+  writeSourceSnapshot,
+} from "@/lib/snapshots/store";
 import { getSourceDetails } from "@/lib/sources/ems";
 import { getPoolInventory } from "@/lib/sources/egress";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** True when the request carries `Authorization: Bearer <CRON_SECRET>`. */
 function authorized(request: Request, secret: string): boolean {
@@ -27,7 +30,9 @@ function failure(err: unknown): Side {
  *
  * Vercel Cron, every 10 minutes (vercel.json). EMS keeps no history, so this
  * records one SourceSnapshot per registered source and one PoolSnapshot per
- * pool ring, all with the same takenAt, then prunes rows older than 30 days.
+ * pool ring with a valid level, all with the same takenAt, then prunes rows
+ * older than 30 days. Successful page reads also write snapshots when this
+ * hasn't run for 10 minutes (lib/snapshots/store.ts snapshotIfDue).
  * The two sides are independent: if EMS admin or the egress is down (or one
  * write fails), the other side is still saved. Any failure returns 502 so it
  * shows in the cron logs; the rows that could be saved are kept.
@@ -50,19 +55,7 @@ export async function GET(request: Request) {
     sources = failure(sourcesRes.reason);
   } else {
     try {
-      const { count } = await db.sourceSnapshot.createMany({
-        data: sourcesRes.value.map((s) => ({
-          takenAt,
-          sourceId: s.sourceId,
-          status: s.status,
-          enabled: s.enabled,
-          qualityScore: s.qualityScore,
-          bytesProduced: BigInt(s.bytesProduced),
-          cloudJobs: s.cloudJobs,
-          autoDisabledReason: s.autoDisabledReason,
-        })),
-      });
-      sources = { ok: true, rows: count };
+      sources = { ok: true, rows: await writeSourceSnapshot(sourcesRes.value, takenAt) };
     } catch (err) {
       sources = failure(err);
     }
@@ -73,29 +66,16 @@ export async function GET(request: Request) {
     pools = failure(poolsRes.reason);
   } else {
     try {
-      const { count } = await db.poolSnapshot.createMany({
-        // EMS reports a sentinel near 2^64 for DRBG-backed pools (no fixed
-        // size); it overflows BIGINT and isn't a real inventory, so skip it.
-        data: poolsRes.value.filter((p) => Number(p.bytes_available) < 2 ** 50).map((p) => ({
-          takenAt,
-          poolId: p.pool_id,
-          bytesAvailable: BigInt(Math.max(0, Math.trunc(Number(p.bytes_available) || 0))),
-        })),
-      });
-      pools = { ok: true, rows: count };
+      // Only valid levels are stored (see MAX_VALID_POOL_BYTES).
+      pools = { ok: true, rows: await writePoolSnapshot(poolsRes.value, takenAt) };
     } catch (err) {
       pools = failure(err);
     }
   }
 
-  const cutoff = new Date(takenAt.getTime() - RETENTION_MS);
   let pruned: { sources: number; pools: number } | { error: string };
   try {
-    const [s, p] = await db.$transaction([
-      db.sourceSnapshot.deleteMany({ where: { takenAt: { lt: cutoff } } }),
-      db.poolSnapshot.deleteMany({ where: { takenAt: { lt: cutoff } } }),
-    ]);
-    pruned = { sources: s.count, pools: p.count };
+    pruned = await pruneSnapshots(new Date(takenAt.getTime() - SNAPSHOT_RETENTION_MS));
   } catch (err) {
     pruned = { error: err instanceof Error ? err.message : String(err) };
   }

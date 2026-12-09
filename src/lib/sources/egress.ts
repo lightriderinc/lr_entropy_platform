@@ -1,10 +1,13 @@
 import type { EntropyCatalog, MultiSourceStatus, SourceStatus } from "@/lib/entropy/modes";
+import { baseUrl, getJsonWithRetry } from "./http";
 
 // Server-only: EMS egress (data plane) calls. The admin registry lives in
 // ./ems.ts; this file is the egress side. Call these directly from server
 // code rather than through this app's own /api routes.
 
-export const EMS_EGRESS = process.env.EMS_EGRESS_URL ?? "http://93.127.215.63:7081";
+// Production: https://ems.lightriderinc.com (its nginx routes /v1 to the
+// egress). The fallback is the EMS host's egress port directly.
+export const EMS_EGRESS = baseUrl(process.env.EMS_EGRESS_URL, "http://93.127.215.63:7081");
 
 /**
  * Headers for every egress call. PRE-LAUNCH: EMS_API_KEY is left unset and
@@ -20,16 +23,9 @@ export function egressHeaders(): Record<string, string> {
   return headers;
 }
 
-const EGRESS_TIMEOUT_MS = 5_000;
-
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${EMS_EGRESS}${path}`, {
-    headers: egressHeaders(),
-    cache: "no-store",
-    signal: AbortSignal.timeout(EGRESS_TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`egress ${path} returned ${res.status}`);
-  return (await res.json()) as T;
+/** Egress GETs, with a timeout and one retry (./http.ts). */
+function getJson<T>(path: string): Promise<T> {
+  return getJsonWithRetry<T>(`${EMS_EGRESS}${path}`, egressHeaders());
 }
 
 /** One tier pool's ring, as GET /v1/entropy/pools reports it right now. */

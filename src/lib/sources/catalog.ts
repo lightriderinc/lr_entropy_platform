@@ -2,7 +2,7 @@ import { summarizeSource } from "@/lib/analytics/data";
 import { batchBytesFor } from "@/lib/analytics/quality";
 import { groupBySource } from "@/lib/analytics/sourceStats";
 import { isOnline } from "@/lib/analytics/status";
-import { loadDashboard } from "@/lib/dashboard/data";
+import { loadDashboard, type QualityPoint, type ReceiptQualityPoint } from "@/lib/dashboard/data";
 import { sourceKind, type SourceKind } from "@/lib/dashboard/format";
 import {
   isOfferedSource,
@@ -78,18 +78,26 @@ function base(id: string, site: SiteSource | undefined, kind: Exclude<SourceKind
   };
 }
 
+type Histories = { snapshots: Map<string, QualityPoint[]>; receipts: Map<string, ReceiptQualityPoint[]> };
+
 function fromLive(
   d: SourceDetail,
-  history: ReturnType<typeof groupBySource>,
+  history: Histories,
   catalog: EntropyCatalog,
   egressDown: boolean,
-  now: number,
+  /** When `d` was fetched from EMS: statuses are judged as of then. */
+  asOf: number,
 ): CatalogSource {
   const site = siteSource(d.sourceId);
   const kind = sourceKind(d.sourceType, d.sourceId) as Exclude<SourceKind, "Simulated">;
   const ring = egressDown ? null : ownRingState(d.sourceId, catalog);
   const access = accessFor(site, ring !== null, egressDown);
-  const summary = summarizeSource(d, history.get(d.sourceId) ?? [], now);
+  const summary = summarizeSource(
+    d,
+    history.snapshots.get(d.sourceId) ?? [],
+    asOf,
+    history.receipts.get(d.sourceId) ?? [],
+  );
   const refilling = access === "direct" && isOnline(summary.status) && ring === "empty";
 
   return {
@@ -125,11 +133,17 @@ function fromSite(site: SiteSource, emsDown: boolean): CatalogSource {
 }
 
 export async function getSourceCatalog(): Promise<{ sources: CatalogSource[]; now: number }> {
-  const [{ sources: live, qualityHistory, now }, catalog] = await Promise.all([loadDashboard(), getEntropyCatalog()]);
+  const [{ sources: live, qualityHistory, receiptQuality, now, sourcesAt }, catalog] = await Promise.all([
+    loadDashboard(),
+    getEntropyCatalog(),
+  ]);
   const egressDown = !catalog.ok && catalog.sources.length === 0 && catalog.multiSources.length === 0;
-  const history = groupBySource(qualityHistory ?? []);
+  const history: Histories = {
+    snapshots: groupBySource(qualityHistory ?? []),
+    receipts: groupBySource(receiptQuality ?? []),
+  };
 
-  const out = (live ?? []).map((d) => fromLive(d, history, catalog, egressDown, now));
+  const out = (live ?? []).map((d) => fromLive(d, history, catalog, egressDown, sourcesAt ?? now));
   const listed = new Set(out.map((s) => s.id));
   for (const site of SITE_SOURCES) {
     if (listed.has(site.id)) continue;

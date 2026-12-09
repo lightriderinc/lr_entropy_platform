@@ -32,6 +32,30 @@ const variantClasses: Record<LRButtonVariant, string> = {
     "bg-transparent font-semibold text-red-600 border border-red-300 hover:bg-red-50 focus-visible:ring-red-400",
 };
 
+/** The classes an LRButton gets, for links that must look like one (an <a> can't be a <button>). */
+export function lrButtonClasses({
+  variant = "primary",
+  hasIcon = false,
+  hasLabel = true,
+  iconPosition = "left",
+  className,
+}: {
+  variant?: LRButtonVariant;
+  hasIcon?: boolean;
+  hasLabel?: boolean;
+  iconPosition?: "left" | "right";
+  className?: string;
+} = {}): string {
+  const paddingClasses = hasIcon
+    ? hasLabel
+      ? iconPosition === "right"
+        ? "pl-4 pr-3 gap-2"
+        : "pl-3 pr-4 gap-2"
+      : "px-3"
+    : "px-4";
+  return [baseClasses, variantClasses[variant], "py-2", paddingClasses, className].filter(Boolean).join(" ");
+}
+
 const LRButton = forwardRef<HTMLButtonElement, LRButtonProps>(function LRButton(
   {
     variant = "primary",
@@ -43,23 +67,13 @@ const LRButton = forwardRef<HTMLButtonElement, LRButtonProps>(function LRButton(
   },
   ref,
 ) {
-  const paddingClasses = icon
-    ? children
-      ? iconPosition === "right"
-        ? "pl-4 pr-3 gap-2"
-        : "pl-3 pr-4 gap-2"
-      : "px-3"
-    : "px-4";
-
-  const classes = [
-    baseClasses,
-    variantClasses[variant],
-    "py-2",
-    paddingClasses,
+  const classes = lrButtonClasses({
+    variant,
+    hasIcon: Boolean(icon),
+    hasLabel: Boolean(children),
+    iconPosition,
     className,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  });
 
   return (
     <button ref={ref} className={classes} {...props}>
