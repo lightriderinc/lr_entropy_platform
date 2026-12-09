@@ -5,15 +5,24 @@ import { sourceKind } from "@/lib/dashboard/format";
 import { POOL_OPTIONS } from "@/lib/entropy/modes";
 import { receiptPoolKey } from "@/lib/receipts/pools";
 import { getReceiptPublicKey } from "@/lib/receipts/publicKey";
-import { getPoolInventory, type PoolInventory } from "@/lib/sources/egress";
-import { getSourceDetails, type SourceDetail } from "@/lib/sources/ems";
+import { getPoolInventory } from "@/lib/sources/egress";
+import { getSourceDetails } from "@/lib/sources/ems";
 
-// Server-only. Everything the Dashboard analytics section reads. EMS and the
-// database are only ever called from here (never from the browser), and each
-// read is cached for REVALIDATE_S. A failed read returns null, so one outage
-// never takes the page down.
+// Server-only. Everything the Analytics, Dashboard and Sources pages read.
+// EMS and the database are only ever called from here (never from the
+// browser), and each read is cached server-side.
+//
+// Failure is never zero: a read that fails returns null (rendered as "-" or
+// "No data yet"), never an empty list. Live EMS reads also carry the time
+// they were fetched, so a cached copy is judged as of that moment (a source
+// whose heartbeat was recent when fetched is still online in that copy), and
+// when a refresh fails the last good copy is served instead.
 
 const REVALIDATE_S = 60;
+/** Live EMS reads revalidate this often (stale-while-revalidate). */
+const LIVE_REVALIDATE_S = 30;
+/** A cached live read older than this is refreshed before use; if that fails, it is still served. */
+const LIVE_MAX_AGE_MS = 2 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HISTORY_MS = DAY_MS;
 const DRAW_WINDOW_DAYS = 30;
@@ -30,16 +39,43 @@ async function orNull<T>(label: string, read: () => Promise<T>): Promise<T | nul
   }
 }
 
-const cachedSources = unstable_cache(getSourceDetails, ["dashboard:sources"], { revalidate: REVALIDATE_S });
-const cachedPools = unstable_cache(getPoolInventory, ["dashboard:pools"], { revalidate: REVALIDATE_S });
+/** A successful live EMS read and when it was fetched. A failed read is null, never an empty `data`. */
+export type LiveRead<T> = { data: T; fetchedAt: number };
+
+/**
+ * A live EMS read through the cache: the cached copy when it is recent;
+ * otherwise a direct fetch, falling back to the last good copy if that fails
+ * (e.g. the first visit after an idle spell, when the cached copy is old).
+ * null only when EMS can't be read and nothing good was ever cached.
+ */
+function liveRead<T>(label: string, read: () => Promise<T>, key: string) {
+  const fetchNow = async (): Promise<LiveRead<T>> => ({ data: await read(), fetchedAt: Date.now() });
+  const cached = unstable_cache(fetchNow, [key], { revalidate: LIVE_REVALIDATE_S });
+  return async (): Promise<LiveRead<T> | null> => {
+    let lastGood: LiveRead<T> | null = null;
+    try {
+      lastGood = await cached();
+    } catch (err) {
+      console.error(`[dashboard] ${label} (cache)`, err);
+    }
+    if (lastGood && Date.now() - lastGood.fetchedAt <= LIVE_MAX_AGE_MS) return lastGood;
+    try {
+      return await fetchNow();
+    } catch (err) {
+      console.error(`[dashboard] ${label}`, err);
+      return lastGood;
+    }
+  };
+}
+
+export const getLiveSources = liveRead("sources", getSourceDetails, "dashboard:sources:v2");
+export const getLivePools = liveRead("pools", getPoolInventory, "dashboard:pools:v2");
+
 const cachedSigningAlg = unstable_cache(
   async () => (await getReceiptPublicKey()).signatureAlg,
   ["dashboard:signing-alg"],
   { revalidate: REVALIDATE_S },
 );
-
-export const getLiveSources = () => orNull<SourceDetail[]>("sources", cachedSources);
-export const getLivePools = () => orNull<PoolInventory[]>("pools", cachedPools);
 export const getSigningAlg = () => orNull<string>("signing algorithm", cachedSigningAlg);
 
 /** One SourceSnapshot row, made cache-safe (ms timestamp; no BigInt). `bytes` is cumulative. */
@@ -81,6 +117,38 @@ const cachedPoolHistory = unstable_cache(
 
 export const getQualityHistory = () => orNull<QualityPoint[]>("quality history", cachedQualityHistory);
 export const getPoolHistory = () => orNull<PoolPoint[]>("pool history", cachedPoolHistory);
+
+/**
+ * Per-source quality from this site's own receipts: the quality_score EMS
+ * signed into each draw, averaged per source per 10 minutes over the last
+ * 24 h. Only receipts with exactly one contributing source are used (single
+ * source draws, or a pool draw one source served): a blend's score is the
+ * minimum across its sources, not any one source's.
+ */
+export type ReceiptQualityPoint = { t: number; sourceId: string; quality: number };
+
+const RECEIPT_BUCKET_S = 600;
+
+const cachedReceiptQuality = unstable_cache(
+  async (): Promise<ReceiptQualityPoint[]> => {
+    const since = new Date(Date.now() - HISTORY_MS);
+    const rows = await db.$queryRaw<{ t: number; source_id: string; quality: number }[]>`
+      SELECT (floor(extract(epoch FROM r.created_at) / ${RECEIPT_BUCKET_S}) * ${RECEIPT_BUCKET_S} * 1000)::float8 AS t,
+             r.contributing_sources[1] AS source_id,
+             AVG((r.signed_json::jsonb ->> 'quality_score')::float8)::float8 AS quality
+      FROM "entropy"."receipts" r
+      WHERE r.created_at >= ${since}
+        AND cardinality(r.contributing_sources) = 1
+        AND jsonb_typeof(r.signed_json::jsonb -> 'quality_score') = 'number'
+      GROUP BY 1, 2
+      ORDER BY 1`;
+    return rows.map((r) => ({ t: r.t, sourceId: r.source_id, quality: r.quality }));
+  },
+  ["dashboard:receipt-quality"],
+  { revalidate: REVALIDATE_S },
+);
+
+export const getReceiptQuality = () => orNull<ReceiptQualityPoint[]>("receipt quality", cachedReceiptQuality);
 
 /** Entropy this site served (delivered or settled draws), aggregated in SQL. */
 export type DrawStats = {
@@ -161,19 +229,27 @@ const isRealPool = (bytes: number) => Number.isFinite(bytes) && bytes >= 0 && by
 /** Simulated sources are never shown on the dashboard. */
 const isSimulated = (sourceId: string, sourceType = "") => sourceKind(sourceType, sourceId) === "Simulated";
 
-/** Every dashboard read at once, plus the time they were made (for "last seen"). */
+/**
+ * Every dashboard read at once. `now` is render time (for "x min ago");
+ * `sourcesAt` is when the source list was fetched from EMS, the moment its
+ * statuses must be judged at. null fields mean the read failed.
+ */
 export async function loadDashboard() {
-  const [liveSources, pools, signingAlg, qualityHistory, poolHistory] = await Promise.all([
+  const [liveRead, poolsRead, signingAlg, qualityHistory, poolHistory, receiptQuality] = await Promise.all([
     getLiveSources(),
     getLivePools(),
     getSigningAlg(),
     getQualityHistory(),
     getPoolHistory(),
+    getReceiptQuality(),
   ]);
   const now = Date.now();
+  const liveSources = liveRead?.data ?? null;
+  const pools = poolsRead?.data ?? null;
+  const sourcesAt = liveRead?.fetchedAt ?? null;
   const isStale = (lastSeen: string | null) => {
     const t = lastSeen ? Date.parse(lastSeen) : NaN;
-    return Number.isNaN(t) || now - t > STALE_MS;
+    return Number.isNaN(t) || (sourcesAt ?? now) - t > STALE_MS;
   };
   // Snapshot rows carry no source_type, so also drop ids EMS types as simulated.
   const simIds = new Set(liveSources?.filter((s) => isSimulated(s.sourceId, s.sourceType)).map((s) => s.sourceId));
@@ -186,6 +262,8 @@ export async function loadDashboard() {
     signingAlg,
     qualityHistory: qualityHistory?.filter((p) => shown(p.sourceId) && (!sourceIds || sourceIds.has(p.sourceId))) ?? null,
     poolHistory: poolHistory?.filter((p) => isRealPool(p.bytes)) ?? null,
+    receiptQuality: receiptQuality?.filter((p) => shown(p.sourceId)) ?? null,
     now,
+    sourcesAt,
   };
 }

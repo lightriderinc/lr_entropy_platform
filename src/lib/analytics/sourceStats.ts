@@ -1,10 +1,14 @@
 import type { QualityPoint } from "@/lib/dashboard/data";
 
-// Per-source figures from the 24 h snapshot history (pure).
+// Per-source figures from the 24 h history (pure): our SourceSnapshot rows,
+// or receipt quality points where a source has no scored snapshots.
 
-/** Snapshot points grouped by source id, oldest first. */
-export function groupBySource(points: QualityPoint[]): Map<string, QualityPoint[]> {
-  const out = new Map<string, QualityPoint[]>();
+/** A scored point in time; both snapshot and receipt points fit. */
+type Scored = { t: number; quality: number };
+
+/** Points grouped by source id, oldest first. */
+export function groupBySource<P extends { sourceId: string }>(points: P[]): Map<string, P[]> {
+  const out = new Map<string, P[]>();
   for (const p of points) {
     const list = out.get(p.sourceId);
     if (list) list.push(p);
@@ -14,7 +18,7 @@ export function groupBySource(points: QualityPoint[]): Map<string, QualityPoint[
 }
 
 /** Mean of the scored snapshots; null when none were scored. */
-export function averageQuality(points: QualityPoint[]): number | null {
+export function averageQuality(points: Scored[]): number | null {
   const scored = points.filter((p) => p.quality > 0);
   return scored.length ? scored.reduce((sum, p) => sum + p.quality, 0) / scored.length : null;
 }
@@ -35,5 +39,5 @@ export function producedInWindow(points: QualityPoint[]): number | null {
 }
 
 /** Scored points only, as { t, q }, for charts. */
-export const qualityTrail = (points: QualityPoint[]) =>
+export const qualityTrail = (points: Scored[]) =>
   points.filter((p) => p.quality > 0).map((p) => ({ t: p.t, q: p.quality }));
