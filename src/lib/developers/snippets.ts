@@ -22,6 +22,25 @@ export type Snippet = {
   runIn: "bash" | "zsh" | "bash-or-zsh" | "powershell" | "terminal" | "python-file" | "colab-cell";
 };
 
+/**
+ * Colab Cell 2: the key as a Colab form field, the same pattern as the
+ * Quantum quickstart notebook. Must match Cell 2 of
+ * lr_quantum_platform/docs/notebooks/entropy-quickstart.ipynb exactly.
+ */
+const COLAB_KEY_CELL = `import os
+
+#@markdown Paste your Light Rider API key below, then run this cell.
+api_key = "" #@param {type:"string"}
+
+api_key = api_key.strip()
+if not api_key.startswith("lr_"):
+    raise ValueError(
+        "Expected a Light Rider API key beginning with 'lr_'. "
+        "Create one at https://entropy.lightriderinc.com/settings/api-keys."
+    )
+
+os.environ["LR_API_KEY"] = api_key`;
+
 /** Step "Set your API key". */
 export function setKeySnippets(platform: Platform, key: string = KEY_PLACEHOLDER): Snippet[] {
   switch (platform) {
@@ -46,22 +65,7 @@ export function setKeySnippets(platform: Platform, key: string = KEY_PLACEHOLDER
     case "colab":
       return [
         { label: "Cell 1: install", runIn: "colab-cell", code: "!pip install -q -U lightrider" },
-        {
-          label: "Cell 2: your key, from Colab Secrets (key icon, name LR_API_KEY, notebook access on)",
-          runIn: "colab-cell",
-          code: `import os
-from google.colab import userdata
-
-os.environ["LR_API_KEY"] = userdata.get("LR_API_KEY")`,
-        },
-        {
-          label: "Or Cell 2: type it in",
-          runIn: "colab-cell",
-          code: `import os
-from getpass import getpass
-
-os.environ["LR_API_KEY"] = getpass("Light Rider API key: ")`,
-        },
+        { label: "Cell 2: your API key", runIn: "colab-cell", code: COLAB_KEY_CELL },
       ];
   }
 }

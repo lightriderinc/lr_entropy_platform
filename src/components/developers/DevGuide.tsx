@@ -2,7 +2,10 @@
 
 import { handleSignIn } from "@/app/actions/auth";
 import ApiKeyPanel from "@/components/apiKey/ApiKeyPanel";
+import { lrButtonClasses } from "@/components/ui/LRButton";
+import { ENTROPY_QUICKSTART_COLAB_URL } from "@/lib/developers/colab";
 import { drawSnippets } from "@/lib/developers/snippets";
+import { SiGooglecolab } from "react-icons/si";
 import { usePlatform } from "@/lib/developers/usePlatform";
 import { useState } from "react";
 import PlatformTabs from "./PlatformTabs";
@@ -31,6 +34,20 @@ export default function DevGuide({ signedIn, aliases }: { signedIn: boolean; ali
   return (
     <div className="flex flex-col gap-4">
       <PlatformTabs />
+
+      {platform === "colab" && (
+        <div>
+          <a
+            href={ENTROPY_QUICKSTART_COLAB_URL}
+            target="_blank"
+            rel="noopener"
+            className={lrButtonClasses({ variant: "secondary-outline", hasIcon: true })}
+          >
+            <SiGooglecolab aria-hidden="true" className="shrink-0 text-lg text-[#F9AB00]" />
+            <span className="whitespace-nowrap">Open in Colab</span>
+          </a>
+        </div>
+      )}
 
       <Step n={1} title="Get your API key">
         {signedIn ? (
