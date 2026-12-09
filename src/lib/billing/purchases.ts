@@ -4,11 +4,16 @@ import type { PurchaseHistoryPage, PurchaseRecord } from "./purchaseTypes";
 // Purchase history, server-only. Cloud's own Payment & History reads its
 // purchases straight from the credit ledger (GET /api/billing/purchases):
 // positive entries other than signup credits, transfers received, referral
-// rewards and entropy refunds. Cloud has no internal endpoint for that, so
-// this reads the same rows out of the shared wallet ledger this app already
-// gets, with the same rule.
+// rewards, entropy refunds and quantum job refunds. Cloud has no internal
+// endpoint for that, so this reads the same rows out of the shared wallet
+// ledger this app already gets, with the same rule.
 
-const EXCLUDED_PREFIXES = ["transfer_received:", "referral_reward:", "entropy:refund:"];
+const EXCLUDED_PREFIXES = [
+  "transfer_received:",
+  "referral_reward:",
+  "entropy:refund:",
+  "quantum_job_refund:",
+];
 const HISTORY_PAGE_SIZE = 20;
 /** Ledger pages (50 rows each) one history request may scan for purchases. */
 const LEDGER_SCAN_PAGES = 10;
