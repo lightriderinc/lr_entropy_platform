@@ -66,6 +66,8 @@ const KNOWN_BATCH_BYTES: Record<string, number> = {
   nist_beacon_001: 512, // nist_beacon.py: _EMIT_BYTES
   curby_q_jila_001: 256, // curby.py: _MIN_BATCH_BYTES
   curby_rng_jila_001: 256,
+  mbari_soundscape_001: 65536, // hydrophone.py: batch_bytes default
+  ooi_hydrophone_001: 65536,
 };
 
 /** Batch size for a source: EMS's own report first, then the known default; null if unknown. */
