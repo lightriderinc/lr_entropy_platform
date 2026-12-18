@@ -47,6 +47,8 @@ const DESCRIPTIONS: Record<string, string> = {
   inmetro_beacon_001: "Inmetro public randomness beacon",
   curby_q_jila_001: "Bell-test certified quantum beacon (CU Boulder)",
   curby_rng_jila_001: "Classical randomness beacon (CU Boulder)",
+  mbari_soundscape_001: "Public ocean sound recordings (Monterey Bay)",
+  ooi_hydrophone_001: "Public deep-sea hydrophone recordings (Axial Seamount)",
   ql_lab_001: "Quantum light lab source",
 };
 

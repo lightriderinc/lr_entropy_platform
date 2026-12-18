@@ -169,12 +169,14 @@ export const SITE_SOURCES: SiteSource[] = [
   },
 ];
 
-/** Never shown anywhere: public beacons, simulators, stand-ins, host RNG twins, expansion lanes. */
+/** Never shown anywhere: public beacons, public hydrophone archives, simulators, stand-ins, host RNG twins, expansion lanes. */
 export function isHiddenSource(id: string): boolean {
   return (
     id === "nist_beacon_001" ||
     id === "inmetro_beacon_001" ||
     id.startsWith("curby_") ||
+    id === "mbari_soundscape_001" ||
+    id === "ooi_hydrophone_001" ||
     id === "sim_dev_001" ||
     id === "lightrider_qec_sim_001" ||
     id === "ql_lab_001" ||
@@ -285,6 +287,8 @@ const SOURCE_NAMES: Record<string, string> = {
   curby_rng_jila_001: "CURBy-RNG beacon",
   nist_beacon_001: "NIST Beacon",
   inmetro_beacon_001: "Inmetro Beacon",
+  mbari_soundscape_001: "MBARI Soundscape",
+  ooi_hydrophone_001: "OOI Axial Base Hydrophone",
   rdseed_local_001: "RDSEED (host kernel RNG)",
   jitter_local_001: "CPU jitter RNG",
   hwrng_qv_001: "Host hardware RNG (QV)",
