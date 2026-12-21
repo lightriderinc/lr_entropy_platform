@@ -49,6 +49,7 @@ const DESCRIPTIONS: Record<string, string> = {
   curby_rng_jila_001: "Classical randomness beacon (CU Boulder)",
   mbari_soundscape_001: "Public ocean sound recordings (Monterey Bay)",
   ooi_hydrophone_001: "Public deep-sea hydrophone recordings (Axial Seamount)",
+  onc_hydrophone_001: "Public deep-sea hydrophone recordings (Barkley Canyon)",
   ql_lab_001: "Quantum light lab source",
 };
 

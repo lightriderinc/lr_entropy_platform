@@ -41,8 +41,8 @@ export function sourceKind(sourceType: string, sourceId: string): SourceKind {
   // "sim_dev_001", "lightrider_qec_sim_001", or a simulated source_type.
   if (/simulat|(^|[\s_])sim(_|$)/.test(s)) return "Simulated";
   // CURBy publishes its randomness as a beacon, like NIST and Inmetro; the
-  // public hydrophone archives (MBARI, OOI) are published data too.
-  if (/beacon|curby|hydrophone|mbari_|ooi_/.test(s)) return "Public beacon";
+  // public hydrophone archives (MBARI, OOI, ONC) are published data too.
+  if (/beacon|curby|hydrophone|mbari_|ooi_|onc_/.test(s)) return "Public beacon";
   if (/qpu|iqm|resonance|ibm|rigetti|ionq|cloud_quantum|qec/.test(s)) return "QPU";
   if (/rdseed|jitter|hwrng|trng|hardware/.test(s)) return "Hardware";
   return "QRNG";

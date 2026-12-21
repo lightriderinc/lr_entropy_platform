@@ -177,6 +177,7 @@ export function isHiddenSource(id: string): boolean {
     id.startsWith("curby_") ||
     id === "mbari_soundscape_001" ||
     id === "ooi_hydrophone_001" ||
+    id === "onc_hydrophone_001" ||
     id === "sim_dev_001" ||
     id === "lightrider_qec_sim_001" ||
     id === "ql_lab_001" ||
@@ -289,6 +290,7 @@ const SOURCE_NAMES: Record<string, string> = {
   inmetro_beacon_001: "Inmetro Beacon",
   mbari_soundscape_001: "MBARI Soundscape",
   ooi_hydrophone_001: "OOI Axial Base Hydrophone",
+  onc_hydrophone_001: "ONC Barkley Canyon Hydrophone",
   rdseed_local_001: "RDSEED (host kernel RNG)",
   jitter_local_001: "CPU jitter RNG",
   hwrng_qv_001: "Host hardware RNG (QV)",
